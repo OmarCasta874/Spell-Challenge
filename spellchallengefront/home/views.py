@@ -3147,27 +3147,24 @@ def practices(request):
                 []
             )
             
-            completed_words = request.session.get(
-                'ph_missing_round_completed_words',
-                []
-            )
-            
             if not word or word not in allowed_words:
                 return JsonResponse({
                     'success': False,
                     'message': 'Invalid word for this round.'
                 }, status=400)
-                
-            if word not in completed_words:
-                completed_words.append(word)
-                
-                request.session[
-                    'ph_missing_round_completed_words'
-                ] = completed_words
-                
+            
+            completed_count = request.session.get(
+                'ph_missing_round_completed_count',
+                0
+            )
+            
+            completed_count += 1
+            
+            request.session['ph_missing_round_completed_count'] = completed_count
+            
             return JsonResponse({
                 'success': True,
-                'words_completed': len(completed_words)
+                'words_completed': completed_count
             })
             
         del request.session[session_key]
@@ -3175,22 +3172,12 @@ def practices(request):
         words_completed = 0
         
         if game == 'missing_letters':
-            words_completed = len(
-                request.session.get(
-                    'ph_missing_round_completed_words',
-                    []
-                )
+            words_completed = request.session.get(
+                'ph_missing_round_completed_count',
+                0
             )
             
-            request.session.pop(
-                'ph_missing_round_allowed_words',
-                None
-            )
-            
-            request.session.pop(
-                'ph_missing_round_completed_words',
-                None
-            )
+            request.session['ph_missing_round_completed_count'] = 0
         
         try:
             errors = int(request.POST.get('errors', 0))
@@ -3392,7 +3379,7 @@ def practices(request):
         )
     )
     
-    request.session['ph_missing_round_completed_words'] = []
+    request.session['ph_missing_round_completed_count'] = 0
     
     request.session['ph_hangman_round_token'] = round_tokens['hangman']
     request.session['ph_missing_round_token'] = round_tokens['missing_letters']
