@@ -229,6 +229,9 @@
               delete el.dataset.importPreviewPill;
               delete el.dataset.importStatusCell;
               delete el.dataset.statsChartBar;
+              delete el.dataset.achievementsModal;
+              delete el.dataset.achievementsBackdrop;
+              delete el.dataset.achievementItem;
 
               if (el.matches('main button, main a') && /^(CAREERS|GROUPS|LEVELS)$/i.test((el.textContent || '').trim())) {
                 el.style.removeProperty('background');
@@ -1924,12 +1927,96 @@
             }
           }
 
+          // 10b. Modal "ACHIEVEMENTS" en /student_progress/: fondo sólido y tarjetas de logros
+          const achCandidates = Array.from(document.querySelectorAll('.modal-content, dialog, div, section')).filter(el => {
+            if (el.closest('.navbar, header.navbar') || el.tagName === 'MAIN' || el.tagName === 'BODY') return false;
+            const st = getComputedStyle(el);
+            if (st.display === 'none' || st.visibility === 'hidden') return false;
+            const txt = el.textContent || '';
+            const hasHeader = txt.includes('ACHIEVEMENTS') && /\d+\s*\/\s*\d+\s*ACHIEVEMENTS/i.test(txt);
+            const isOverlay = st.position === 'fixed' && el.offsetWidth >= window.innerWidth * 0.9 && el.offsetHeight >= window.innerHeight * 0.9;
+            return hasHeader && !isOverlay && el.offsetWidth >= 300 && el.offsetWidth <= window.innerWidth * 0.94 && el.offsetHeight >= 250;
+          });
+
+          if (achCandidates.length > 0) {
+            const achModal = achCandidates[achCandidates.length - 1];
+            saveOrigStyle(achModal);
+            achModal.dataset.achievementsModal = '1';
+            achModal.style.setProperty('background', '#1a1518', 'important');
+            achModal.style.setProperty('background-color', '#1a1518', 'important');
+            achModal.style.setProperty('border', '1.5px solid #7a1f2b', 'important');
+            achModal.style.setProperty('border-radius', '22px', 'important');
+            achModal.style.setProperty('box-shadow', '0 24px 60px rgba(0, 0, 0, 0.9)', 'important');
+
+            // Oscurecer el backdrop si existe
+            const backdrop = achModal.parentElement;
+            if (backdrop && backdrop !== document.body && getComputedStyle(backdrop).position === 'fixed') {
+              saveOrigStyle(backdrop);
+              backdrop.dataset.achievementsBackdrop = '1';
+              backdrop.style.setProperty('background', 'rgba(0, 0, 0, 0.75)', 'important');
+              backdrop.style.setProperty('background-color', 'rgba(0, 0, 0, 0.75)', 'important');
+            }
+
+            // Estilizar cada tarjeta individual de logro (Earned vs Locked)
+            achModal.querySelectorAll('div, article, li').forEach(card => {
+              if (card === achModal || card.closest('button')) return;
+              const cTxt = (card.textContent || '').trim();
+              if (cTxt.includes('ACHIEVEMENTS')) return;
+
+              const isCardSize = card.offsetWidth >= 140 && card.offsetWidth <= 380 && card.offsetHeight >= 85 && card.offsetHeight <= 240;
+              const hasSubCards = Array.from(card.querySelectorAll('div, article, li')).some(ch =>
+                ch !== card && ch.offsetWidth >= 140 && ch.offsetHeight >= 85
+              );
+
+              if (isCardSize && !hasSubCards && cTxt.length > 10) {
+                const isLocked = /\bLocked\b/i.test(cTxt);
+                saveOrigStyle(card);
+                card.dataset.achievementItem = isLocked ? 'locked' : 'earned';
+
+                if (isLocked) {
+                  card.style.setProperty('background', '#14141a', 'important');
+                  card.style.setProperty('background-color', '#14141a', 'important');
+                  card.style.setProperty('border', '1px solid #2a2a36', 'important');
+                } else {
+                  card.style.setProperty('background', '#231c21', 'important');
+                  card.style.setProperty('background-color', '#231c21', 'important');
+                  card.style.setProperty('border', '1.5px solid rgba(224, 90, 109, 0.42)', 'important');
+                }
+                card.style.setProperty('border-radius', '14px', 'important');
+                card.style.setProperty('box-shadow', '0 4px 14px rgba(0, 0, 0, 0.25)', 'important');
+
+                // Textos e ícono de estado dentro de la tarjeta
+                const textNodes = Array.from(card.querySelectorAll('h1, h2, h3, h4, h5, p, span, div, strong')).filter(el => el.children.length === 0 && (el.textContent || '').trim() !== '');
+                textNodes.forEach((node, idx) => {
+                  const t = (node.textContent || '').trim();
+                  saveOrigStyle(node);
+                  if (/^Locked$/i.test(t)) {
+                    node.style.setProperty('color', '#94a3b8', 'important');
+                    node.style.setProperty('font-weight', '600', 'important');
+                  } else if (t === '✓' || t === '✔') {
+                    node.style.setProperty('color', '#4ade80', 'important');
+                    node.style.setProperty('font-weight', '700', 'important');
+                  } else if (idx === 0) {
+                    node.style.setProperty('color', isLocked ? '#94a3b8' : '#fda4af', 'important');
+                  } else {
+                    node.style.setProperty('color', isLocked ? '#64748b' : '#cbd5e1', 'important');
+                  }
+                });
+
+                card.querySelectorAll('svg').forEach(svg => {
+                  saveOrigStyle(svg);
+                  svg.style.setProperty('color', isLocked ? '#64748b' : '#4ade80', 'important');
+                });
+              }
+            });
+          }
+
           // 11. Velo semitransparente detrás y fondo sólido SOLO en la tarjeta interior de cada modal
           document.querySelectorAll('div, section, dialog').forEach(overlay => {
             if (
               overlay.id === 'themeToggleBtn' ||
-              overlay.closest('.navbar, header.navbar, [data-boss-modal="1"], [data-memory-modal="1"], [data-notif-modal="1"], [data-import-excel-modal="1"]') ||
-              overlay.querySelector('[data-boss-modal="1"], [data-memory-modal="1"], [data-notif-modal="1"], [data-import-excel-modal="1"], [data-word-list-outer-wrapper="1"]')
+              overlay.closest('.navbar, header.navbar, [data-boss-modal="1"], [data-memory-modal="1"], [data-notif-modal="1"], [data-import-excel-modal="1"], [data-achievements-modal="1"]') ||
+              overlay.querySelector('[data-boss-modal="1"], [data-memory-modal="1"], [data-notif-modal="1"], [data-import-excel-modal="1"], [data-word-list-outer-wrapper="1"], [data-achievements-modal="1"]')
             ) return;
 
             const st = getComputedStyle(overlay);
@@ -2125,11 +2212,20 @@
                 }
               }
 
-              // Hace visible el botón X de cierre en el modal (incluyendo botones circulares con SVG o ::before)
+              // Hace visible el botón X de cierre en el modal (sin confundir la tecla "X" de los minijuegos)
               modalCard.querySelectorAll('button, span[role="button"], a').forEach(cBtn => {
                 if (cBtn.dataset.injectedClose === '1') return;
                 const cTxt = (cBtn.textContent || '').trim();
                 const rect = cBtn.getBoundingClientRect();
+                const modalRect = modalCard.getBoundingClientRect();
+
+                // Si es un minijuego y el botón "X" está en la zona del teclado (debajo de la cabecera), ignorarlo
+                const isMinigameLetterX = modalCard.dataset.minigameModal === '1' &&
+                                          (cTxt === 'X' || cTxt === 'x') &&
+                                          modalRect.height > 0 &&
+                                          (rect.top - modalRect.top) > 85;
+                if (isMinigameLetterX) return;
+
                 const isSmallSquare = rect.width >= 20 && rect.width <= 52 && Math.abs(rect.width - rect.height) <= 6;
                 const hasCloseHint = /close|cerrar|dismiss|modal-close/i.test((cBtn.className || '') + ' ' + (cBtn.id || '') + ' ' + (cBtn.getAttribute('aria-label') || ''));
                 const isCloseIcon = cBtn.classList.contains('btn-close') ||
