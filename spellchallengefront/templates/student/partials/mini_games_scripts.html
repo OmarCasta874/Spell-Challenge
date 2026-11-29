@@ -47,11 +47,44 @@
                 data.message || 'Could not register game experience.'
             );
         }
+
+        if (data.mascot_msg && window.Mascot) {
+            window.Mascot.show(
+                data.mascot_msg.title,
+                data.mascot_msg.text
+            );
+        }
+
         miniGameRoundTokens[game] = data.round_token;
 
         return data;
     }
 
+    async function miniGames_registerMissingWord(word) {
+        const response = await fetch(window.location.pathname, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': miniGames_getCsrfToken()
+            },
+            body: new URLSearchParams({
+                game: 'missing_letters',
+                action: 'word_completed',
+                word: word,
+                round_token: miniGameRoundTokens['missing_letters']
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.message || 'Could not register completed word.'
+            );
+        }
+
+        return data;
+    }
 
     function openModal(id) {
         document.getElementById(id).classList.add('active');
@@ -488,8 +521,8 @@
         const allFilled = missing_missingIndices.every(i => missing_filledMap[i]);
         if (allFilled) missing_checkWord();
     }
-
-    function missing_checkWord() {
+    
+    async function missing_checkWord() {
 
         if (missing_finished) return;
 
@@ -499,13 +532,36 @@
 
         if (isCorrect) {
 
-            missing_playSound('correct');
-            missing_completedWords++;
+            try {
+                const result = await miniGames_registerMissingWord(
+                    missing_selectedWord
+                );
 
-            document.getElementById('missingCompletedCount').innerText =
-                missing_completedWords;
+                missing_playSound('correct');
 
-            setTimeout(missing_loadNewWord, 500);
+                missing_completedWords = result.words_completed;
+
+                document.getElementById('missingCompletedCount').innerText =
+                    missing_completedWords;
+
+                setTimeout(missing_loadNewWord, 500);
+
+            } catch (error) {
+                console.error(
+                    'Missing Letters word registration error:',
+                    error
+                );
+
+                missing_playSound('incorrect');
+
+                document.getElementById('missingCompletedCount').innerText =
+                    missing_completedWords;
+
+                missing_filledMap = {};
+
+                missing_renderWordSlots();
+                missing_renderLetterBank();
+            }
 
         } else {
 
@@ -523,7 +579,6 @@
             }, 700);
         }
     }
-
 
     function missing_skipWord() {
         missing_loadNewWord();

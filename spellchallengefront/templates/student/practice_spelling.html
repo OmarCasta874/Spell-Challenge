@@ -855,6 +855,15 @@
         );
       }
 
+      // DISPLAY SECRET ACHIEVEMENT MESSAGE
+      
+      if (data.mascot_msg && window.Mascot) {
+        window.Mascot.show(
+          data.mascot_msg.title,
+          data.mascot_msg.text
+        );
+      }
+
       // Mostrar los XP obtenidos.
       document.getElementById('psResultsXP').textContent =
         '+' + data.xp_earned + ' XP';

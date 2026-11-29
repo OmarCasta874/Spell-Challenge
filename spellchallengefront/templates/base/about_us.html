@@ -18,37 +18,112 @@
 
   <main class="creators-grid">
     <!-- Card 1: Josue -->
-    <article class="creator-card">
-      <div class="creator-photo-frame">
-        <img src="{% static 'img/josue.png' %}" alt="Josue Alberto Villegas Hernández">
-      </div>
-      <h2 class="creator-name">
-        <span>Josue Alberto</span>
-        <span>Villegas Hernández</span>
-      </h2>
-    </article>
+    <button type="button"
+            class="creator-card"
+            aria-label="Show project roles for Josue Alberto Villegas Hernández"
+            aria-pressed="false">
 
+      <div class="creator-card-inner">
+
+        <div class="creator-card-face creator-card-front">
+          <div class="creator-photo-frame">
+            <img src="{% static 'img/josue.png' %}"
+                 alt="Josue Alberto Villegas Hernández">
+          </div>
+
+          <h2 class="creator-name">
+            <span>Josue Alberto</span>
+            <span>Villegas Hernández</span>
+          </h2>
+          <span class="creator-card-hint">Click to reveal roles</span>
+        </div>
+        <div class="creator-card-face creator-card-back" aria-hidden="true">
+          <span class="creator-role-icon">01</span>
+          <h2 class="creator-back-title">PROJECT ROLES</h2>
+          <div class="creator-roles">
+            <span>Database Manager</span>
+            <span>Software Developer</span>
+          </div>
+          <span class="creator-card-hint">Click to return</span>
+        </div>
+      </div>
+    </button>
     <!-- Card 2: Omar -->
-    <article class="creator-card">
-      <div class="creator-photo-frame">
-        <img src="{% static 'img/omar.png' %}" alt="Jesus Omar Castañón Castañón">
+    <button type="button"
+            class="creator-card"
+            aria-label="Show project roles for Jesus Omar Castañón Castañón"
+            aria-pressed="false">
+      <div class="creator-card-inner">
+        <div class="creator-card-face creator-card-front">
+          <div class="creator-photo-frame">
+            <img src="{% static 'img/omar.png' %}"
+                 alt="Jesus Omar Castañón Castañón">
+          </div>
+          <h2 class="creator-name">
+            <span>Jesus Omar</span>
+            <span>Castañón Castañón</span>
+          </h2>
+          <span class="creator-card-hint">Click to reveal roles</span>
+        </div>
+        <div class="creator-card-face creator-card-back" aria-hidden="true">
+          <span class="creator-role-icon">02</span>
+          <h2 class="creator-back-title">PROJECT ROLES</h2>
+          <div class="creator-roles">
+            <span>Tech Lead</span>
+            <span>Software Developer</span>
+            <span>Designer</span>
+          </div>
+          <span class="creator-card-hint">Click to return</span>
+        </div>
       </div>
-      <h2 class="creator-name">
-        <span>Jesus Omar</span>
-        <span>Castañón Castañón</span>
-      </h2>
-    </article>
-
+    </button>
     <!-- Card 3: Diego -->
-    <article class="creator-card">
-      <div class="creator-photo-frame">
-        <img src="{% static 'img/diego.png' %}" alt="Diego Sánchez Hernández">
+    <button type="button"
+            class="creator-card"
+            aria-label="Show project roles for Diego Sánchez Hernández"
+            aria-pressed="false">
+      <div class="creator-card-inner">
+        <div class="creator-card-face creator-card-front">
+          <div class="creator-photo-frame">
+            <img src="{% static 'img/diego.png' %}"
+                 alt="Diego Sánchez Hernández">
+          </div>
+          <h2 class="creator-name">
+            <span>Diego</span>
+            <span>Sánchez Hernández</span>
+          </h2>
+          <span class="creator-card-hint">Click to reveal roles</span>
+        </div>
+        <div class="creator-card-face creator-card-back" aria-hidden="true">
+          <span class="creator-role-icon">03</span>
+          <h2 class="creator-back-title">PROJECT ROLES</h2>
+          <div class="creator-roles">
+            <span>Quality Assurance Tester</span>
+            <span>Software Developer</span>
+          </div>
+          <span class="creator-card-hint">Click to return</span>
+        </div>
       </div>
-      <h2 class="creator-name">
-        <span>Diego</span>
-        <span>Sánchez Hernández</span>
-      </h2>
-    </article>
+    </button>
   </main>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const creatorCards = document.querySelectorAll('.creator-card');
+
+  creatorCards.forEach(function (card) {
+    card.addEventListener('click', function () {
+      const isFlipped = card.classList.toggle('is-flipped');
+
+      card.setAttribute('aria-pressed', String(isFlipped));
+
+      const front = card.querySelector('.creator-card-front');
+      const back = card.querySelector('.creator-card-back');
+
+      front.setAttribute('aria-hidden', String(isFlipped));
+      back.setAttribute('aria-hidden', String(!isFlipped));
+    });
+  });
+});
+</script>
 {% endblock %}

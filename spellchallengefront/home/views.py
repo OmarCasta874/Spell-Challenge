@@ -521,6 +521,8 @@ def my_groups(request):
     
     grupos = Grupo.objects.filter(profesor=profesor)
     
+    niveles = Nivel.objects.all().order_by('codigo')
+    
     if not grupos.exists() and not request.session.get("mascot_msg"):
         say(
             request,
@@ -532,7 +534,8 @@ def my_groups(request):
         request, 
         'teacher/my_groups.html',
         {
-            'grupos': grupos
+            'grupos': grupos,
+            'niveles': niveles
         }
     )
 
@@ -2285,12 +2288,13 @@ def student_groups(request):
     
     groups = get_groups()
     
-    if not groups and not request.session.get("mascot_msg"):
+    if not groups and not request.session.get("beenary_groups_welcome_shown"):
         say(
             request,
             "Ready to join your classroom?",
             "Ask your teacher for a Group Code and enter it to join your class. Your learning adventure starts here!"
         )
+        request.session["beenary_groups_welcome_shown"] = True
     
     return render(
         request, 
@@ -2478,32 +2482,35 @@ def teacher_competitions(request):
 def student_competitions(request):
     alumno = request.user.alumno
     
+    competencias_ids = Competencia_Participante.objects.filter(
+        competencia__isnull=False,
+        alumno=alumno,
+        tipo='Student'
+    ).values_list('competencia_id', flat=True)
+    
     competencias = (
         Competencia.objects
-        .filter(
-            profesor__grupos__grupo_alumnos__alumno=alumno
-        )
+        .filter(pk__in=competencias_ids)
         .select_related('profesor')
         .distinct()
-        .order_by(
-            'fecha',
-            'hora'
-        )
+        .order_by('fecha', 'hora')
     )
     
-    if not request.session.get("mascot_msg"):
+    if not request.session.get("beenary_competitions_info_shown"):
         if competencias.exists():
             say(
                 request,
                 "Ready to bee a champion?",
                 "Your next spelling challenge awaits! Give it your best, trust your knowledge and show everyone what you can do!"
             )
+            request.session["beenary_competitions_info_shown"] = True
         else:
             say(
                 request,
                 "No challenges yet?",
                 "Don't worry! New competitions may be coming soon. Keep practicing and get ready to show off your spelling skills!"
             )
+            request.session["beenary_competitions_info_shown"] = True
     
     return render(
         request, 
@@ -2916,21 +2923,34 @@ def transcribe_speaking(request):
 
             # INS17 - Voice Explorer
             if alumno.palabras_pronunciadas >= 50:
-                unlock_achievement(alumno, 'INS17')
+                unlock_achievement(alumno, 'INS17', request=request)
 
             # INS18 - Speaking Star
             if alumno.palabras_pronunciadas >= 100:
-                unlock_achievement(alumno, 'INS18')
+                unlock_achievement(alumno, 'INS18', request=request)
 
             # INS19 - Voice Champion
             if alumno.palabras_pronunciadas >= 500:
-                unlock_achievement(alumno, 'INS19')
+                unlock_achievement(alumno, 'INS19', request=request)
+                
+            # INS25 - Voice Expert
+            if alumno.palabras_pronunciadas >= 1000:
+                unlock_achievement(alumno, 'INS25', request=request)
+                
+            # INS26 - Voice Master
+            if alumno.palabras_pronunciadas >= 2000:
+                unlock_achievement(alumno, 'INS26', request=request)
+                
+            # INS27 - Voice Legend
+            if alumno.palabras_pronunciadas >= 5000:
+                unlock_achievement(alumno, 'INS27', request=request)
 
         return JsonResponse({
             'success': True,
             'transcription': transcription,
             'is_correct': is_correct,
-            'words_counted': len(counted_items)
+            'words_counted': len(counted_items),
+            'mascot_msg': getattr(request, '_mascot_message', None),
         })
         
     except TranscriptionUnavailable as error:
@@ -3116,7 +3136,61 @@ def practices(request):
                 'message': 'Invalid or expired game session.'
             }, status=400)
             
+        if (
+            game == 'missing_letters'
+            and request.POST.get('action') == 'word_completed'
+        ):
+            word = request.POST.get('word', '').strip().upper()
+            
+            allowed_words = request.session.get(
+                'ph_missing_round_allowed_words',
+                []
+            )
+            
+            completed_words = request.session.get(
+                'ph_missing_round_completed_words',
+                []
+            )
+            
+            if not word or word not in allowed_words:
+                return JsonResponse({
+                    'success': False,
+                    'message': 'Invalid word for this round.'
+                }, status=400)
+                
+            if word not in completed_words:
+                completed_words.append(word)
+                
+                request.session[
+                    'ph_missing_round_completed_words'
+                ] = completed_words
+                
+            return JsonResponse({
+                'success': True,
+                'words_completed': len(completed_words)
+            })
+            
         del request.session[session_key]
+        
+        words_completed = 0
+        
+        if game == 'missing_letters':
+            words_completed = len(
+                request.session.get(
+                    'ph_missing_round_completed_words',
+                    []
+                )
+            )
+            
+            request.session.pop(
+                'ph_missing_round_allowed_words',
+                None
+            )
+            
+            request.session.pop(
+                'ph_missing_round_completed_words',
+                None
+            )
         
         try:
             errors = int(request.POST.get('errors', 0))
@@ -3159,16 +3233,34 @@ def practices(request):
             achievement = game_achievements.get(game)
             
             if achievement:
-                unlock_achievement(alumno, achievement)
+                unlock_achievement(alumno, achievement, request=request)
                 
             if errors == 0:
-                unlock_achievement(alumno, 'INS09')
+                unlock_achievement(alumno, 'INS09', request=request)
+                
+            if game == 'missing_letters' and words_completed >= 20:
+                unlock_achievement(alumno, 'INS15', request=request)
                 
         if alumno.puntos_experiencia >= 100:
-            unlock_achievement(alumno, 'INS14')
+            unlock_achievement(alumno, 'INS14', request=request)
             
         if alumno.puntos_experiencia >= 500:
-            unlock_achievement(alumno, 'INS16')
+            unlock_achievement(alumno, 'INS16', request=request)
+            
+        if alumno.puntos_experiencia >= 1000:
+            unlock_achievement(alumno, 'INS20', request=request)
+            
+        if alumno.puntos_experiencia >= 5000:
+            unlock_achievement(alumno, 'INS21', request=request)
+            
+        if alumno.puntos_experiencia >= 10000:
+            unlock_achievement(alumno, 'INS22', request=request)
+            
+        if alumno.puntos_experiencia >= 15000:
+            unlock_achievement(alumno, 'INS23', request=request)
+            
+        if alumno.puntos_experiencia >= 20000:
+            unlock_achievement(alumno, 'INS24', request=request)
         
         new_round_token = secrets.token_urlsafe(32)
         request.session[session_key] = new_round_token
@@ -3180,14 +3272,16 @@ def practices(request):
             'xp_earned': xp_earned,
             'total_xp': alumno.puntos_experiencia,
             'round_token': new_round_token,
+            'mascot_msg': getattr(request, '_mascot_message', None),
         })
         
-    if not request.session.get("mascot_msg"):
+    if not request.session.get("beenary_practice_hall_welcome_shown"):
         say(
             request,
             "Ready for a new challenge?",
             "Welcome to Practice Hall! Play Mini Games, improve your English skills, and earn XP along the way. Let's make learning fun!"
         )
+        request.session["beenary_practice_hall_welcome_shown"] = True
     
     niveles = Nivel.objects.prefetch_related(
         'practicas__lecciones'
@@ -3290,6 +3384,15 @@ def practices(request):
         'memory_game': secrets.token_urlsafe(32),
         'word_search': secrets.token_urlsafe(32),
     }
+    
+    request.session['ph_missing_round_allowed_words'] = list(
+        dict.fromkeys(
+            item['word'].strip().upper()
+            for item in vocabulary
+        )
+    )
+    
+    request.session['ph_missing_round_completed_words'] = []
     
     request.session['ph_hangman_round_token'] = round_tokens['hangman']
     request.session['ph_missing_round_token'] = round_tokens['missing_letters']
@@ -3742,18 +3845,39 @@ def boss_battle_answer(request):
     if battle_finished:
         
         if result == 'victory':
-            unlock_achievement(alumno, 'INS05')
+            unlock_achievement(alumno, 'INS05', request=request)
             
             if battle['incorrect_answers'] == 0:
-                unlock_achievement(alumno, 'INS09')
+                unlock_achievement(alumno, 'INS09', request=request)
                 
-                unlock_achievement(alumno, 'INS11')
+                unlock_achievement(alumno, 'INS11', request=request)
+                
+            if battle.get('sudden_death', False):
+                unlock_achievement(alumno, 'INS12', request=request)
+                
+            if battle['beenary_lives'] >= 5:
+                unlock_achievement(alumno, 'INS13', request=request)
                 
         if alumno.puntos_experiencia >= 100:
-            unlock_achievement(alumno, 'INS14')
+            unlock_achievement(alumno, 'INS14', request=request)
             
         if alumno.puntos_experiencia >= 500:
-            unlock_achievement(alumno, 'INS16')
+            unlock_achievement(alumno, 'INS16', request=request)
+            
+        if alumno.puntos_experiencia >= 1000:
+            unlock_achievement(alumno, 'INS20', request=request)
+
+        if alumno.puntos_experiencia >= 5000:
+            unlock_achievement(alumno, 'INS21', request=request)
+
+        if alumno.puntos_experiencia >= 10000:
+            unlock_achievement(alumno, 'INS22', request=request)
+            
+        if alumno.puntos_experiencia >= 15000:
+            unlock_achievement(alumno, 'INS23', request=request)
+            
+        if alumno.puntos_experiencia >= 20000:
+            unlock_achievement(alumno, 'INS24', request=request)
     
     #PREPARE RESPONSE 
     
@@ -3770,6 +3894,7 @@ def boss_battle_answer(request):
         'result': result,
         'xp_earned': xp_earned,
         'total_xp': total_xp,
+        'mascot_msg': getattr(request, '_mascot_message', None),
     }
     
     if not battle_finished:
@@ -5827,100 +5952,27 @@ def mini_games_view(request):
 @role_required('student')
 def student_competitions_view(request, competition_code):
     
-    competencia = get_object_or_404(
+    alumno = request.user.alumno
+    
+    competition = get_object_or_404(
         Competencia,
         codigo=competition_code
     )
     
-    alumno = get_object_or_404(
-        Alumno,
-        usuario=request.user
-    )
-    
-    participacion, created = Competencia_Alumno.objects.get_or_create(
-        competencia=competencia,
+    participacion = get_object_or_404(
+        Competencia_Participante,
+        competencia=competition,
         alumno=alumno,
-        defaults={
-            'puntos_obtenidos': 0,
-            'palabras_correctas': 0,
-            'palabras_incorrectas': 0,
-        }
+        tipo='Student'
     )
     
-    beehives = list(range(1, 61))
+    if competition.estado != 'Active':
+        return redirect('student_competitions')
     
-    es_spelling_bee = False
-    
-    if competencia.tipo == 'GENERAL':
-        palabras_qs = (
-            Palabra.objects.all()
-            .select_related('categoria', 'nivel')
-            .order_by('codigo')
-        )
-    else:
-        relacion = Lista_Competencia.objects.filter(
-            competencia=competencia
-        ).select_related('lista').first()
-        
-        if relacion and relacion.lista:
-            es_spelling_bee = relacion.lista.es_spelling_bee
-            palabras_qs = (
-                Palabra.objects.filter(
-                    lista_palabras__lista=relacion.lista
-                )
-                .select_related('categoria', 'nivel')
-                .distinct()
-                .order_by('codigo')
-            )
-        else:
-            palabras_qs = Palabra.objects.none()
-    
-    words_by_category = {
-        'CAT11': [], 
-        'CAT12': [], 
-        'CAT13': [], 
-        'CAT14': [], 
-        'CAT15': [], 
-        'CAT16': [], 
-        'CAT17': [], 
-        'SUDDEN_DEATH': [],
-    }
-    
-    length_to_cat = {
-        6: 'CAT11',
-        7: 'CAT12',
-        8: 'CAT13',
-        9: 'CAT14',
-        10: 'CAT15',
-        11: 'CAT16',
-        12: 'CAT17',
-    }
-    
-    for palabra in palabras_qs:
-        if palabra.significado:
-            num_letras = len([char for char in palabra.significado if char.isalpha()])
-            cat_key = length_to_cat.get(num_letras)
-            
-            if num_letras == 13 and es_spelling_bee:
-                cat_key = 'SUDDEN_DEATH'
-            
-            if cat_key and cat_key in words_by_category:
-                words_by_category[cat_key].append({
-                    'texto': palabra.significado,
-                    'definicion': palabra.definicion,
-                    'ejemplo': palabra.ejemplo,
-                    'pronunciacion': palabra.pronunciacion,
-                    'categoria': cat_key,
-                    'letras': f'{num_letras} Letters',
-                    'nivel': palabra.nivel.codigo if palabra.nivel else '',
-                })
-    
-    context = {
-        'competencia': competencia,
-        'beehives': beehives,
-        'words_by_category': json.dumps(words_by_category),
-    }
-    return render(request, 'student/competitions_selecting.html', context)
+    return render(request, 'student/competitions_selecting.html', {
+        'competition': competition,
+        'participacion': participacion,
+    })
 
 @never_cache
 @role_required('administrator')
@@ -6028,23 +6080,39 @@ def practice_spelling(request):
             fields=['puntos_experiencia']
         )
         
-        unlock_achievement(alumno, 'INS06')
+        unlock_achievement(alumno, 'INS06', request=request)
         
         if errors == 0:
-            unlock_achievement(alumno, 'INS10')
+            unlock_achievement(alumno, 'INS10', request=request)
             
         if alumno.puntos_experiencia >= 100:
-            unlock_achievement(alumno, 'INS14')
+            unlock_achievement(alumno, 'INS14', request=request)
             
         if alumno.puntos_experiencia >= 500:
-            unlock_achievement(alumno, 'INS16')
+            unlock_achievement(alumno, 'INS16', request=request)
+            
+        if alumno.puntos_experiencia >= 1000:
+            unlock_achievement(alumno, 'INS20', request=request)
+
+        if alumno.puntos_experiencia >= 5000:
+            unlock_achievement(alumno, 'INS21', request=request)
+
+        if alumno.puntos_experiencia >= 10000:
+            unlock_achievement(alumno, 'INS22', request=request)
+            
+        if alumno.puntos_experiencia >= 15000:
+            unlock_achievement(alumno, 'INS23', request=request)
+            
+        if alumno.puntos_experiencia >= 20000:
+            unlock_achievement(alumno, 'INS24', request=request)
         
         return JsonResponse(
             {
                 'success': True,
                 'errors': errors,
                 'xp_earned': xp_earned,
-                'total_xp': alumno.puntos_experiencia
+                'total_xp': alumno.puntos_experiencia,
+                'mascot_msg': getattr(request, '_mascot_message', None),
             }
         )
         
@@ -6112,23 +6180,39 @@ def student_match_words(request):
             fields=['puntos_experiencia']
         )
         
-        unlock_achievement(alumno, 'INS07')
+        unlock_achievement(alumno, 'INS07', request=request)
         
         if errors == 0:
-            unlock_achievement(alumno, 'INS10')
+            unlock_achievement(alumno, 'INS10', request=request)
         
         if alumno.puntos_experiencia >= 100:
-            unlock_achievement(alumno, 'INS14')
+            unlock_achievement(alumno, 'INS14', request=request)
             
         if alumno.puntos_experiencia >= 500:
-            unlock_achievement(alumno, 'INS16')
+            unlock_achievement(alumno, 'INS16', request=request)
+            
+        if alumno.puntos_experiencia >= 1000:
+            unlock_achievement(alumno, 'INS20', request=request)
+
+        if alumno.puntos_experiencia >= 5000:
+            unlock_achievement(alumno, 'INS21', request=request)
+
+        if alumno.puntos_experiencia >= 10000:
+            unlock_achievement(alumno, 'INS22', request=request)
+            
+        if alumno.puntos_experiencia >= 15000:
+            unlock_achievement(alumno, 'INS23', request=request)
+            
+        if alumno.puntos_experiencia >= 20000:
+            unlock_achievement(alumno, 'INS24', request=request)
         
         return JsonResponse(
             {
                 'success': True,
                 'errors': errors,
                 'xp_earned': xp_earned,
-                'total_xp': alumno.puntos_experiencia
+                'total_xp': alumno.puntos_experiencia,
+                'mascot_msg': getattr(request, '_mascot_message', None),
             }
         )
         
@@ -6213,16 +6297,31 @@ def practice_speaking(request):
             fields=['puntos_experiencia']
         )
         
-        unlock_achievement(alumno, 'INS08')
+        unlock_achievement(alumno, 'INS08', request=request)
         
         if errors == 0:
-            unlock_achievement(alumno, 'INS10')
+            unlock_achievement(alumno, 'INS10', request=request)
             
         if alumno.puntos_experiencia >= 100:
-            unlock_achievement(alumno, 'INS14')
+            unlock_achievement(alumno, 'INS14', request=request)
             
         if alumno.puntos_experiencia >= 500:
-            unlock_achievement(alumno, 'INS16')
+            unlock_achievement(alumno, 'INS16', request=request)
+            
+        if alumno.puntos_experiencia >= 1000:
+            unlock_achievement(alumno, 'INS20', request=request)
+
+        if alumno.puntos_experiencia >= 5000:
+            unlock_achievement(alumno, 'INS21', request=request)
+
+        if alumno.puntos_experiencia >= 10000:
+            unlock_achievement(alumno, 'INS22', request=request)
+            
+        if alumno.puntos_experiencia >= 15000:
+            unlock_achievement(alumno, 'INS23', request=request)
+            
+        if alumno.puntos_experiencia >= 20000:
+            unlock_achievement(alumno, 'INS24', request=request)
         
         return JsonResponse(
             {
@@ -7542,7 +7641,9 @@ def student_competition_results(request, codigo):
         'posicion': posicion,
     }
     
-    if not request.session.get("mascot_msg"):
+    results_message_key = f"beenary_competition_results_shown_{codigo}"
+    
+    if not request.session.get(results_message_key):
         if not resultados_disponibles:
             
             say(
@@ -7596,6 +7697,8 @@ def student_competition_results(request, codigo):
                     "Every Bee-ginning Counts!",
                     "Every competition is a chance to learn and improve. Be proud of your effort, learn from your mistakes and keep practicing!"
                 )
+                
+        request.session[results_message_key] = True
     
     return render(request, 'student/student_competition_results.html', context)
 

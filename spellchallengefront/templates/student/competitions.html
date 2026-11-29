@@ -31,7 +31,7 @@
             </header>
 
             <div class="competition-card-body">
-              {% if competition.estado == 'Finished' or competition.fecha < today %}
+              {% if competition.estado == 'Finished' %}
                 <div class="competition-card-row">
                   <span class="competition-card-value">Competition Ended</span>
                 </div>
@@ -60,7 +60,7 @@
                 View Details
               </button>
 
-              {% if competition.estado == 'Finished' or competition.fecha < today %}
+              {% if competition.estado == 'Finished' %}
                 <a href="{% url 'student_competition_results' competition.codigo %}" class="btn-comp-solid">View Results</a>
               {% elif competition.estado == 'Active' %}
                 <a href="{% url 'student_competitions_select' competition.codigo %}" class="btn-comp-solid">Enter Competition</a>

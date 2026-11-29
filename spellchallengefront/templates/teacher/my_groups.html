@@ -77,12 +77,12 @@
             <div class="mb-3">
               <label class="form-label create-group-label">English Level / Cycle:</label>
               <select name="nivel" class="form-select create-group-input" required>
-                <option value="A1" {% if grupo.ciclo == 'A1' %}selected{% endif %}>A1 - Beginner</option>
-                <option value="A2" {% if grupo.ciclo == 'A2' %}selected{% endif %}>A2 - Elementary</option>
-                <option value="B1" {% if grupo.ciclo == 'B1' %}selected{% endif %}>B1 - Intermediate</option>
-                <option value="B2" {% if grupo.ciclo == 'B2' %}selected{% endif %}>B2 - Upper Intermediate</option>
-                <option value="C1" {% if grupo.ciclo == 'C1' %}selected{% endif %}>C1 - Advanced</option>
-                <option value="C2" {% if grupo.ciclo == 'C2' %}selected{% endif %}>C2 - Proficient</option>
+                {% for nivel in niveles %}
+                  <option value="{{ nivel.codigo }}"
+                    {% if grupo.ciclo == nivel.codigo %}selected{% endif %}>
+                    {{ nivel.codigo }} - {{ nivel.descripcion }}
+                  </option>
+                {% endfor %}
               </select>
             </div>
             <div class="text-end d-flex justify-content-end gap-2">
@@ -143,12 +143,11 @@
             <label class="form-label create-group-label">English Level:</label>
             <select name="nivel" class="form-select create-group-input" required>
               <option value="" selected disabled>Select a Level</option>
-              <option value="A1">A1 - Beginner</option>
-              <option value="A2">A2 - Elementary</option>
-              <option value="B1">B1 - Intermediate</option>
-              <option value="B2">B2 - Upper Intermediate</option>
-              <option value="C1">C1 - Advanced</option>
-              <option value="C2">C2 - Proficient</option>
+              {% for nivel in niveles %}
+                <option value="{{ nivel.codigo }}">
+                  {{ nivel.codigo }} - {{ nivel.descripcion }}
+                </option>
+              {% endfor %}
             </select>
           </div>
           <div class="text-end">

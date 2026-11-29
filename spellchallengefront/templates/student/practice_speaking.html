@@ -532,6 +532,15 @@
             throw transcriptionError;
           }
 
+          // DISPLAY SECRET ACHIEVEMENT MESSAGE
+
+          if (data.mascot_msg && window.Mascot) {
+            window.Mascot.show(
+              data.mascot_msg.title,
+              data.mascot_msg.text
+            );
+          }
+
           if (
             typeof data.transcription !== 'string' || !data.transcription.trim()
           ) {
@@ -707,6 +716,15 @@
       if (!response.ok || !data.success) {
         throw new Error(
           data.message || 'Could not save experience points.'
+        );
+      }
+
+      // DISPLAY SECRET ACHIEVEMENT MESSAGE
+
+      if (data.mascot_msg && window.Mascot) {
+        window.Mascot.show(
+          data.mascot_msg.title,
+          data.mascot_msg.text
         );
       }
 

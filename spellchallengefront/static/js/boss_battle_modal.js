@@ -420,6 +420,15 @@
                 );
             }
 
+            // DISPLAY SECRET ACHIEVEMENT MESSAGE 
+
+            if (data.mascot_msg && window.Mascot) {
+                window.Mascot.show(
+                    data.mascot_msg.title,
+                    data.mascot_msg.text
+                );
+            }
+
             // UPDATE FEEDBACK
 
             const feedbackMessage = isTimeout

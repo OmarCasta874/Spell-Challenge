@@ -1,348 +1,116 @@
 {% extends 'student/student_base.html' %}
 {% load static %}
 
+{% block title %}Competition Lobby{% endblock %}
 {% block extra_css %}
-{{ block.super }}
-<link rel="stylesheet" href="{% static 'css/competitions_select.css' %}">
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/competition_lobby.css' %}">
 {% endblock %}
-
-{% block title %}Competitions - Select Beehive{% endblock %}
-
 {% block student_content %}
-<div class="competition-select-container">
-
-    <div class="competition-header text-center">
-        <div class="competition-logo-wrap">
-            <img src="{% static 'img/spell-challenge_black-grey.png' %}" alt="Spell Challenge Logo" class="competition-logo">
-        </div>
-        <h2 class="competition-title">SELECT A BEEHIVE</h2>
-        <div class="word-length-selector">
-            <label for="wordLengthSelect">SELECT WORD LENGTH</label>
-
-            <select id="wordLengthSelect" onchange="filterBeehives()">
-                <option value="CAT11">6 Letters</option>
-                <option value="CAT12">7 Letters</option>
-                <option value="CAT13">8 Letters</option>
-                <option value="CAT14">9 Letters</option>
-                <option value="CAT15">10 Letters</option>
-                <option value="CAT16">11 Letters</option>
-                <option value="CAT17">12 Letters</option>
-                <option value="SUDDEN_DEATH">13 Letters (Sudden Death)</option>
-            </select>
-        </div>
+<div class="competition-lobby-container">
+    <div class="competition-lobby-header">
+        <h2>COMPETITION LOBBY</h2>
+        <p>
+            Your information and updates for this spelling competition.
+        </p>
     </div>
-    
-    <div class="honeycomb-grid">
-        <div class="honeycomb-page active" data-page="1">
-            <div class="honeycomb-row"></div>
-            <div class="honeycomb-row"></div>
-            <div class="honeycomb-row"></div>
-            <div class="honeycomb-row"></div>
-        </div>
-    </div>
-
-    <!-- PAGINATION CONTROLS -->
-    <div class="beehive-pagination">
-        <button type="button" id="previousPageBtn" onclick="changeBeehivePage(-1)" disabled>
-            Previous
-        </button>
-        <span id="pageIndicator">Page 1 of 2</span>
-        <button type="button" id="nextPageBtn" onclick="changeBeehivePage(1)">
-            Next
-        </button>
-    </div>
-</div>
-
-<!-- MODAL DE CONFIRMACIÓN -->
-<div id="confirmBeehiveModal" class="modal-overlay">
-    <div class="modal-content modal-small text-center beehive-modal-theme">
-        <div class="modal-header">
-            <h3 class="beehive-modal-title">Beehive Confirmation</h3>
-            <button class="btn-close-custom" onclick="closeModal('confirmBeehiveModal')">&times;</button>
-        </div>
-        <div class="modal-body">
-            <p class="beehive-modal-text">You selected <strong>Beehive #<span id="selectedHiveNum"></span></strong></p>
-            <p class="beehive-modal-subtext">Do you want to enter this competition slot?</p>
-        </div>
-        <div class="modal-footer beehive-modal-footer">
-            <button type="button" class="btn-pill-light" onclick="closeModal('confirmBeehiveModal')">
-                Cancel
-            </button>
-            <button type="button" class="btn-pill-solid" onclick="enterBeehive()">
-                Enter
-            </button>
-        </div>
-    </div>
-</div>
-
-<!-- MODAL DE PALABRA A PRONUNCIAR -->
-<div id="wordModal" class="modal-overlay">
-    <div class="word-modal-wrapper">
-        <img src="{% static 'img/beenary-left.png' %}" alt="" class="word-modal-bee word-modal-bee-left">
-        <div class="modal-content modal-small text-center word-modal-theme">
-            <div class="word-modal-inner">
-                <h2 class="word-modal-word" id="currentWordText">WORD</h2>
+    <div class="competition-lobby-card mx-auto">
+        <div class="competition-lobby-card-body">
+            <div class="text-center mb-4">
+                <h3 class="competition-lobby-name">
+                    {{ competition.nombre }}
+                </h3>
+                <span class="competition-lobby-code">
+                    Competition Code: {{ competition.codigo }}
+                </span>
             </div>
-            <p class="word-modal-def" id="currentWordDef">Definition</p>
-            <hr class="word-modal-divider">
-            <p class="word-modal-example" id="currentWordExample">Example</p>
-            <button type="button" class="btn-word-next" onclick="finishWordModal()">
-                NEXT
-            </button>
+            <hr class="competition-lobby-divider">
+            <div class="row g-3 mb-4">
+                <div class="col-12 col-md-6">
+                    <div class="competition-lobby-info">
+                        <p>Competition Date</p>
+                        <strong>{{ competition.fecha|date:"F d, Y" }}</strong>
+                    </div>
+                </div>
+                <div class="col-12 col-md-6">
+                    <div class="competition-lobby-info">
+                        <p>Competition Time</p>
+                        <strong>{{ competition.hora|time:"h:i A" }}</strong>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="competition-lobby-info">
+                        <p>Teacher</p>
+                        <strong>{{ competition.profesor }}</strong>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="competition-lobby-info">
+                        <p>Competition Status</p>
+                        {% if competition.estado == 'Upcoming' %}
+                            <span class="competition-lobby-status upcoming">
+                                Upcoming
+                            </span>
+                        {% elif competition.estado == 'Active' %}
+                            <span class="competition-lobby-status active">
+                                Active
+                            </span>
+                        {% elif competition.estado == 'Finished' %}
+                            <span class="competition-lobby-status finished">
+                                Finished
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <hr class="competition-lobby-divider">
+            {% if competition.estado == 'Upcoming' %}
+                <div class="competition-lobby-message">
+                    <h5>You're Registered!</h5>
+                    <p>
+                        Your participation in this competition has been confirmed.
+                        Please be ready to attend the in-person event at the
+                        scheduled date and time.
+                    </p>
+                </div>
+            {% elif competition.estado == 'Active' %}
+                <div class="competition-lobby-message">
+                    {% if participacion.estado == 'Eliminated' %}
+                        <h5>Competition in Progress</h5>
+                        <p>
+                            Your participation in this competition has ended.
+                            You can continue following the event and check your
+                            results once they are published.
+                        </p>
+                    {% else %}
+                        <h5>The Competition Is Underway!</h5>
+                        <p>
+                            This is an in-person spelling competition.
+                            Please follow the instructions given by your teacher
+                            and the judges during the event.
+                        </p>
+                    {% endif %}
+                </div>
+            {% elif competition.estado == 'Finished' %}
+                <div class="competition-lobby-message">
+                    <h5>Competition Completed!</h5>
+                    <p>
+                        The competition has ended.
+                        You can now check your performance and results.
+                    </p>
+                    <a href="{% url 'student_competition_results' competition.codigo %}"
+                       class="competition-lobby-btn mt-3">
+                        View Results
+                    </a>
+                </div>
+            {% endif %}
         </div>
-        <img src="{% static 'img/beenary-right.png' %}" alt="" class="word-modal-bee word-modal-bee-right">
+    </div>
+    <div class="text-center mt-4">
+        <a href="{% url 'student_competitions' %}"
+           class="competition-lobby-back">
+            ← Back to Competitions
+        </a>
     </div>
 </div>
-
-{% endblock %}
-
-{% block extra_js %}
-{{ block.super }}
-<script>
-    const wordsByCategory = {{ words_by_category|safe }};
-    let currentCategory = 'CAT11';
-
-    let currentHive = null;
-    let currentBeehivePage = 1;
-
-    function initCategorySelector() {
-        const selectEl = document.getElementById('wordLengthSelect');
-        if (!selectEl) return;
-
-        const availableCategories = Object.keys(wordsByCategory).filter(
-            cat => wordsByCategory[cat] && wordsByCategory[cat].length > 0
-        );
-
-        if (availableCategories.length > 0) {
-            currentCategory = availableCategories[0];
-            selectEl.value = currentCategory;
-        }
-
-        Array.from(selectEl.options).forEach(option => {
-            const cat = option.value;
-            const count = wordsByCategory[cat] ? wordsByCategory[cat].length : 0;
-            const baseText = option.text.split(' (')[0];
-            
-            if (count === 0) {
-                option.text = `${baseText} (0 words)`;
-            } else {
-                option.text = `${baseText} (${count} words)`;
-            }
-        });
-    }
-
-    function changeBeehivePage(direction) {
-        const pages = document.querySelectorAll('.honeycomb-page');
-        const newPage = currentBeehivePage + direction;
-
-        if (newPage < 1 || newPage > pages.length) {
-            return;
-        }
-
-        pages.forEach(page => {
-            page.classList.toggle(
-                'active',
-                Number(page.dataset.page) === newPage
-            );
-        });
-
-        currentBeehivePage = newPage;
-
-        document.getElementById('previousPageBtn').disabled = currentBeehivePage === 1;
-        document.getElementById('nextPageBtn').disabled = currentBeehivePage === pages.length;
-        document.getElementById('pageIndicator').textContent = 
-            `Page ${currentBeehivePage} of ${pages.length}`;
-    }
-
-    function renderBeehives() {
-        const grid = document.querySelector('.honeycomb-grid');
-        const previousButton = document.getElementById('previousPageBtn');
-        const nextButton = document.getElementById('nextPageBtn');
-        const pageIndicator = document.getElementById('pageIndicator');
-
-        const availableWords = wordsByCategory[currentCategory] || [];
-        const totalBeehives = availableWords.length;
-
-        const HIVES_PER_PAGE = 30;
-        const totalPages = Math.max(1, Math.ceil(totalBeehives / HIVES_PER_PAGE));
-
-        grid.innerHTML = '';
-
-        let globalHiveIndex = 0;
-
-        for (let pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
-            const page = document.createElement('div');
-            page.className = 'honeycomb-page';
-            page.dataset.page = pageNumber;
-
-            if (pageNumber === 1) {
-                page.classList.add('active');
-            }
-
-            const start = (pageNumber - 1) * HIVES_PER_PAGE;
-            const end = Math.min(start + HIVES_PER_PAGE, totalBeehives);
-            const rowSizes = [10, 9, 10, 1];
-            let hiveIndex = start;
-            let localNumber = 1;
-
-            for (const rowSize of rowSizes) {
-                if (hiveIndex >= end) {
-                    break;
-                }
-
-                const row = document.createElement('div');
-                row.className = 'honeycomb-row';
-
-                const rowEnd = Math.min(hiveIndex + rowSize, end);
-
-                for (; hiveIndex < rowEnd; hiveIndex++) {
-                    globalHiveIndex += 1;
-                    const hiveId = globalHiveIndex;
-                    const displayNumber = localNumber;
-
-                    const button = document.createElement('button');
-
-                    button.type = 'button';
-                    button.className = 'beehive-cell';
-                    button.dataset.hive = hiveId;
-                    button.style.setProperty('--hive-index', localNumber);
-                    button.innerHTML = `<span class="beehive-number">${displayNumber}</span>`;
-
-                    button.addEventListener('click', function () {
-                        selectBeehive(this.dataset.hive, displayNumber);
-                    });
-
-                    if (usedBeehives[currentCategory].has(String(hiveId))) {
-                        button.classList.add('beehive-disabled');
-                        button.disabled = true;
-                    }
-
-                    row.appendChild(button);
-                    localNumber += 1;
-                }
-
-                page.appendChild(row);
-            }
-
-            grid.appendChild(page);
-        }
-
-        currentBeehivePage = 1;
-
-        previousButton.disabled = true;
-        nextButton.disabled = totalPages <= 1;
-        pageIndicator.textContent = `Page 1 of ${totalPages}`;
-    }
-
-    const usedBeehives = {
-        CAT11: new Set(),
-        CAT12: new Set(),
-        CAT13: new Set(),
-        CAT14: new Set(),
-        CAT15: new Set(),
-        CAT16: new Set(),
-        CAT17: new Set(),
-        SUDDEN_DEATH: new Set()
-    };
-
-    const usedWords = {
-        CAT11: new Set(),
-        CAT12: new Set(),
-        CAT13: new Set(),
-        CAT14: new Set(),
-        CAT15: new Set(),
-        CAT16: new Set(),
-        CAT17: new Set(),
-        SUDDEN_DEATH: new Set()
-    };
-
-    function filterBeehives() {
-        currentCategory = document.getElementById('wordLengthSelect').value;
-        currentHive = null;
-
-        renderBeehives();
-    }
-
-    function selectBeehive(hiveId, displayNumber) {
-        currentHive = hiveId;
-        document.getElementById('selectedHiveNum').innerText = displayNumber;
-        document.getElementById('confirmBeehiveModal').classList.add('active');
-    }
-
-    function fitWordToModal() {
-        const wordEl = document.querySelector('.word-modal-word');
-        const containerEl = document.querySelector('.word-modal-inner');
-        if (!wordEl || !containerEl) return;
-
-        const maxFontSize = 57.6;
-        const minFontSize = 20;
-        const availableWidth = containerEl.clientWidth - 32;
-
-        let fontSize = maxFontSize;
-        wordEl.style.fontSize = fontSize + 'px';
-
-        while (wordEl.scrollWidth > availableWidth && fontSize > minFontSize) {
-            fontSize -= 2;
-            wordEl.style.fontSize = fontSize + 'px';
-        }
-    }
-
-    function enterBeehive() {
-        if (!currentHive) return;
-
-        closeModal('confirmBeehiveModal');
-
-        const words = wordsByCategory[currentCategory];
-
-        if (!words || words.length === 0) {
-            alert('There are no words available for this word length.');
-            return;
-        }
-
-        const availableWords = words.filter(
-            word => !usedWords[currentCategory].has(word.texto)
-        );
-
-        if (availableWords.length === 0) {
-            alert('There are no more unused words available for this word length.');
-            return;
-        }
-
-        const randomIndex = Math.floor(Math.random() * availableWords.length);
-        const word = availableWords[randomIndex];
-
-        usedWords[currentCategory].add(word.texto);
-
-        document.getElementById('currentWordText').textContent = word.texto;
-        document.getElementById('currentWordDef').textContent = word.definicion;
-        document.getElementById('currentWordExample').textContent = word.ejemplo;
-
-        document.getElementById('wordModal').classList.add('active');
-
-        fitWordToModal();
-    }
-
-    function finishWordModal() {
-        closeModal('wordModal');
-        if (currentHive) {
-            const cell = document.querySelector(`.beehive-cell[data-hive="${currentHive}"]`);
-            if (cell) {
-                usedBeehives[currentCategory].add(currentHive);
-
-                cell.classList.add('beehive-disabled');
-                cell.disabled = true;
-            }
-            currentHive = null;
-        }
-    }
-
-    function closeModal(id) {
-        document.getElementById(id).classList.remove('active');
-    }
-
-    document.addEventListener('DOMContentLoaded', function() {
-        initCategorySelector();
-        renderBeehives();
-    });
-</script>
 {% endblock %}

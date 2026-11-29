@@ -1,0 +1,155 @@
+/* COMPETITION LOBBY */
+
+.competition-lobby-container {
+    max-width: 850px;
+    margin: 0 auto;
+    padding: 30px 16px;
+    color: var(--text-main);
+}
+
+.competition-lobby-header {
+    text-align: center;
+    margin-bottom: 28px;
+}
+
+.competition-lobby-header h2 {
+    color: var(--brand-primary);
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.competition-lobby-header p {
+    color: var(--text-muted);
+}
+
+.competition-lobby-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+}
+
+.competition-lobby-card-body {
+    padding: 30px;
+}
+
+.competition-lobby-name {
+    color: var(--brand-primary);
+    font-weight: 800;
+}
+
+.competition-lobby-code {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.competition-lobby-divider {
+    border-color: var(--border-subtle);
+    opacity: 1;
+    margin: 24px 0;
+}
+
+.competition-lobby-info {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 15px;
+    height: 100%;
+}
+
+.competition-lobby-info p {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    margin-bottom: 5px;
+}
+
+.competition-lobby-info strong {
+    color: var(--text-main);
+}
+
+.competition-lobby-status {
+    display: inline-block;
+    padding: 7px 14px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.competition-lobby-status.upcoming {
+    background: var(--bg-hover);
+    color: var(--brand-primary);
+}
+
+.competition-lobby-status.active {
+    background: var(--bg-hover);
+    color: var(--brand-primary);
+}
+
+.competition-lobby-status.finished {
+    background: var(--bg-subtle);
+    color: var(--text-muted);
+}
+
+.competition-lobby-message {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+    border-left: 4px solid var(--brand-primary);
+    border-radius: 10px;
+    padding: 22px;
+    text-align: center;
+}
+
+.competition-lobby-message h5 {
+    color: var(--brand-primary);
+    font-weight: 700;
+    margin-bottom: 12px;
+}
+
+.competition-lobby-message p {
+    color: var(--text-muted);
+    margin-bottom: 0;
+    line-height: 1.6;
+}
+
+.competition-lobby-btn {
+    display: inline-block;
+    background: var(--brand-primary);
+    color: var(--text-inverse);
+    border: 1px solid var(--brand-border);
+    border-radius: 25px;
+    padding: 10px 24px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.2s ease;
+}
+
+.competition-lobby-btn:hover {
+    background: var(--brand-hover);
+    color: var(--text-inverse);
+}
+
+.competition-lobby-back {
+    color: var(--brand-primary);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.competition-lobby-back:hover {
+    color: var(--brand-hover);
+    text-decoration: underline;
+}
+
+@media (max-width: 576px) {
+    .competition-lobby-container {
+        padding: 20px 12px;
+    }
+
+    .competition-lobby-card-body {
+        padding: 20px 16px;
+    }
+
+    .competition-lobby-message {
+        padding: 18px 14px;
+    }
+}
