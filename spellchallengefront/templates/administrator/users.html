@@ -109,12 +109,14 @@
                     </div>
                 </td>
                 <td>
-                    <span class="role-badge role-{{ u.role|lower }}">
-                        {{ u.role }}
-                    </span>
-                    {% if u.has_admin_access %}
-                        <span class="role-badge role-admin">+ ADMIN</span>
-                    {% endif %}
+                    <div class="role-badges-wrap">
+                        <span class="role-badge role-{{ u.role|lower }}">
+                            {{ u.role }}
+                        </span>
+                        {% if u.has_admin_access %}
+                            <span class="role-badge role-admin role-sub-admin">+ ADMIN</span>
+                        {% endif %}
+                    </div>
                 </td>
                 <td>
                     <span class="group-tag">{{ u.group }}</span>

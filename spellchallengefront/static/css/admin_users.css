@@ -97,7 +97,7 @@
     color: #333;
 }
 
-/*  BOTONES USADOS EN EL MODAL (por si no existen aún globalmente) */
+/* BOTONES USADOS EN EL MODAL */
 
 .btn-danger {
     background-color: #7a1f2b;
@@ -136,18 +136,35 @@
 }
 
 /* AVATARS POR ROL */
-.avatar-student { background-color: var(--accent-salmon); }
+.avatar-student { background-color: var(--accent-salmon, #e07a7a); }
 .avatar-teacher { background-color: #336699; }
-.avatar-admin { background-color: var(--primary-red); }
+.avatar-admin { background-color: var(--primary-red, #7a1f2b); }
 
 /* BADGES DE ROL */
+.role-badges-wrap {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
 .role-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
     padding: 0.2rem 0.6rem;
     border-radius: 6px;
     font-size: 0.72rem;
     font-weight: 700;
     letter-spacing: 0.5px;
     text-transform: uppercase;
+    line-height: 1.2;
+}
+
+.role-sub-admin {
+    font-size: 0.66rem;
+    padding: 0.16rem 0.52rem;
 }
 
 .role-student {
@@ -164,14 +181,14 @@
 
 .role-admin {
     background-color: #F7E6E6;
-    color: var(--primary-red);
+    color: var(--primary-red, #7a1f2b);
     border: 1px solid #E2B8B8;
 }
 
 /* LEVEL PILLS */
 .level-pill {
     background-color: #F2EFE9;
-    color: var(--text-dark);
+    color: var(--text-dark, #333);
     padding: 0.15rem 0.5rem;
     border-radius: 10px;
     font-size: 0.75rem;

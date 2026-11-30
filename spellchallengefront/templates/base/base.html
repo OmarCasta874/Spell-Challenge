@@ -655,7 +655,7 @@
                 const txt = (el.textContent || '').trim();
                 const upper = txt.toUpperCase();
 
-                // Roles: STUDENT (rojo coral), ADMIN (guinda/púrpura), TEACHER (azul acero)
+                // Roles: STUDENT (rojo coral), ADMIN (púrpura), TEACHER (azul acero)
                 if (upper === 'STUDENT' || upper === 'ADMIN' || upper === 'TEACHER') {
                   const roleKey = upper.toLowerCase();
                   const roleStyles = {
@@ -677,6 +677,17 @@
                   el.style.setProperty('padding', '4px 12px', 'important');
                   el.style.setProperty('font-weight', '700', 'important');
                   el.style.setProperty('white-space', 'nowrap', 'important');
+                  return;
+                }
+
+                // Rol secundario "+ ADMIN" (mantiene su tamaño compacto original con el color morado de ADMIN)
+                if (upper === '+ ADMIN') {
+                  saveOrigStyle(el);
+                  el.dataset.adminRolePill = 'sub-admin';
+                  el.style.setProperty('background', 'rgba(168, 85, 247, 0.18)', 'important');
+                  el.style.setProperty('background-color', 'rgba(168, 85, 247, 0.18)', 'important');
+                  el.style.setProperty('color', '#d8b4fe', 'important');
+                  el.style.setProperty('border', '1px solid rgba(192, 132, 252, 0.40)', 'important');
                   return;
                 }
 
