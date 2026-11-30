@@ -6,6 +6,55 @@
         <h1 class="main-title">MINI GAMES</h1>
         <p class="sub-title">Practice English. Have Fun!</p>
     </div>
+    <div class="mg-filter-bar">
+        <div class="mg-filter-header">
+            <div class="mg-filter-info">
+                <span class="mg-filter-label">
+                    <i data-lucide="layers"></i>
+                    VOCABULARY CATEGORIES
+                </span>
+                <span id="mgFilterSummary" class="mg-filter-summary"></span>
+            </div>
+            <button type="button"
+                    id="mgFilterToggleBtn"
+                    class="mg-filter-toggle-btn"
+                    aria-expanded="false"
+                    aria-controls="mgCategoryPanel">
+                <i data-lucide="sliders-horizontal"></i>
+                Choose Categories
+            </button>
+        </div>
+
+        <div id="mgCategoryPanel" class="mg-category-panel" hidden>
+            <div class="mg-category-controls">
+                <input type="search"
+                       id="mgCategorySearch"
+                       class="form-control form-control-sm mg-category-search"
+                       placeholder="Search category..."
+                       autocomplete="off">
+                <div class="mg-category-bulk-btns">
+                    <button type="button" id="mgSelectAllBtn" class="mg-bulk-btn">Select All</button>
+                    <button type="button" id="mgDeselectAllBtn" class="mg-bulk-btn">Deselect All</button>
+                </div>
+            </div>
+
+            <div id="mgCategoryGrid" class="mg-category-grid">
+                {% for cat in categories %}
+                <label class="mg-cat-chip" data-cat-name="{{ cat.nombre|lower }}">
+                    <input type="checkbox"
+                           class="mg-cat-checkbox"
+                           name="mg_category"
+                           value="{{ cat.codigo }}"
+                           checked>
+                    <span class="mg-cat-name">{{ cat.nombre }}</span>
+                    <span class="mg-cat-count">({{ cat.word_count }})</span>
+                </label>
+                {% empty %}
+                <p class="text-muted small mb-0">No categories available yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
     <div class="games-row">
         <div class="game-card-pink">
             <i data-lucide="text-cursor-input" class="game-icon"></i>

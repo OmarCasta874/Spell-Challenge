@@ -275,3 +275,206 @@
         padding: 0.45rem 0.7rem;
     }
 }
+
+/* CATEGORY SELECTOR BAR */
+/* CATEGORY CHECKBOX FILTER BAR */
+.mg-filter-bar {
+    padding: 14px 20px;
+    margin: 0 auto 1.8rem;
+    background: #FFFFFF;
+    border: 1.5px solid #EAD6D8;
+    border-radius: 16px;
+    box-shadow: 0 5px 16px rgba(112, 0, 0, 0.06);
+    text-align: left;
+}
+
+.mg-filter-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.mg-filter-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.mg-filter-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    color: #700000;
+    font-size: 0.84rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+}
+
+.mg-filter-label svg {
+    width: 17px;
+    height: 17px;
+}
+
+.mg-filter-summary {
+    color: #704747;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.mg-filter-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 16px;
+    border: 1.5px solid #700000;
+    border-radius: 10px;
+    background: #FFFFFF;
+    color: #700000;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.mg-filter-toggle-btn:hover {
+    background: #700000;
+    color: #FFFFFF;
+}
+
+.mg-filter-toggle-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.mg-category-panel {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid #F0E5E5;
+}
+
+.mg-category-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.mg-category-search {
+    max-width: 260px;
+    border-radius: 9px;
+    border: 1px solid #DFC5C7;
+}
+
+.mg-category-bulk-btns {
+    display: flex;
+    gap: 8px;
+}
+
+.mg-bulk-btn {
+    padding: 6px 12px;
+    border: 1px solid #DFC5C7;
+    border-radius: 8px;
+    background: #FDF4F4;
+    color: #700000;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.mg-bulk-btn:hover {
+    background: #700000;
+    border-color: #700000;
+    color: #FFFFFF;
+}
+
+.mg-category-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 2px;
+}
+
+.mg-cat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border: 1.5px solid #EAD6D8;
+    border-radius: 999px;
+    background: #FFF9F9;
+    color: #3D3030;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s ease;
+}
+
+.mg-cat-chip:hover {
+    border-color: #700000;
+}
+
+.mg-cat-checkbox {
+    accent-color: #700000;
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+}
+
+.mg-cat-count {
+    color: #817474;
+    font-size: 0.76rem;
+}
+
+/* CLEARER BACK TO MINI GAMES BUTTON */
+.btn-back-modal,
+.mg-back,
+.ws-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-back-modal {
+    border: 1.5px solid #EAD6D8;
+    background: #FFFFFF;
+    color: #700000;
+}
+
+.btn-back-modal:hover {
+    background: #FDE1E1;
+    border-color: #700000;
+}
+
+.mg-back,
+.ws-back {
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+}
+
+.mg-back:hover,
+.ws-back:hover {
+    background: rgba(255, 255, 255, 0.24);
+    border-color: #FFFFFF;
+}
+
+@media (max-width: 600px) {
+    .mg-category-search {
+        max-width: 100%;
+    }
+}

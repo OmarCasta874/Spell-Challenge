@@ -44,6 +44,13 @@
         <i data-lucide="user"></i> PROFILE
       </a>
     </li>
+    {% if request.user.tipo_usuario.clave == 'TUSR02' and request.user.is_staff %}
+    <li>
+      <a href="{% url 'teacher_dashboard' %}" class="navbar__link">
+        <i data-lucide="book-open"></i> TEACHER PANEL
+      </a>
+    </li>
+    {% endif %}
   </ul>
 
   <button type="button" data-bs-toggle="modal" data-bs-target="#logoutModal" class="navbar__logout" aria-label="Log out">
@@ -55,8 +62,9 @@
   {% if messages %}
     <div class="messages-container">
       {% for message in messages %}
-        <div class="message {{ message.tags }}">
+        <div class="alert alert-{% if 'error' in message.tags %}danger{% elif 'warning' in message.tags %}warning{% elif 'success' in message.tags %}success{% else %}info{% endif %} alert-dismissible fade show" role="alert">
           {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
       {% endfor %}
     </div>

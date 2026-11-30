@@ -119,14 +119,27 @@ def role_required(role):
         def wrapper(request, *args, **kwargs):
             if not request.user.is_authenticated:
                 return redirect('login')
-            
+
             tipo_usuario = request.user.tipo_usuario.nombre.strip().lower()
-            
+
+            if role == 'administrator':
+                has_admin_access = (
+                    tipo_usuario == 'administrator'
+                    or (
+                        tipo_usuario == 'teacher'
+                        and request.user.is_staff
+                        and Administrador.objects.filter(usuario=request.user).exists()
+                    )
+                )
+                if not has_admin_access:
+                    return redirect('login')
+                return view_func(request, *args, **kwargs)
+
             if tipo_usuario != role:
                 return redirect('login')
-            
+
             return view_func(request, *args, **kwargs)
-        
+
         return wrapper
     return decorator
 
@@ -3188,16 +3201,10 @@ def practices(request):
         
         completed = request.POST.get('completed', 'true') == 'true'
         
-        if game == 'memory_game':
-            if not completed:
-                xp_earned = 0
-            else:
-                xp_earned = max(0, 20 - (errors // 5))
-        elif game == 'word_search':
-            if not completed:
-                xp_earned = 0
-            else:
-                xp_earned = max(0, 20 - errors)
+        if not completed:
+            xp_earned = 0
+        elif game == 'memory_game':
+            xp_earned = max(0, 20 - (errors // 5))
         else:
             xp_earned = max(0, 20 - errors)
             
@@ -3274,23 +3281,12 @@ def practices(request):
         'practicas__lecciones'
     ).order_by('codigo')
     
-    grupos = Grupo_Alumno.objects.filter(
-        alumno=alumno
-    ).values_list(
-        'grupo',
-        flat=True
+    palabras = (
+        Palabra.objects
+        .select_related('categoria', 'nivel')
+        .distinct()
+        .order_by('codigo')
     )
-    
-    listas = Lista_Grupo.objects.filter(
-        grupo__in=grupos
-    ).values_list(
-        'lista',
-        flat=True
-    )
-    
-    palabras = Palabra.objects.filter(
-        lista_palabras__lista__in=listas
-    ).distinct().order_by('codigo')
     
     vocabulary = []
     
@@ -3301,25 +3297,26 @@ def practices(request):
             'example': palabra.ejemplo,
             'image': palabra.imagen.url if palabra.imagen else '',
             'audio': palabra.audio.url if palabra.audio else '',
+            'category_code': palabra.categoria.codigo,
             'category': palabra.categoria.nombre,
             'level': palabra.nivel.codigo,
         })
+
+    categories = (
+        Categoria.objects
+        .annotate(word_count=Count('palabras', distinct=True))
+        .filter(word_count__gt=0)
+        .order_by('nombre')
+    )
         
     word_search_vocabulary = {
         length: [] for length in range(6, 13)
     }
     
-    all_words = Palabra.objects.all().order_by(
-        'codigo'
-    ).values_list(
-        'significado',
-        flat=True
-    )
-    
-    for significado in all_words:
+    for palabra in palabras:
         normalized_word = unicodedata.normalize(
             'NFKD',
-            significado.upper()
+            palabra.significado.upper()
         ).encode(
             'ASCII',
             'ignore'
@@ -3343,7 +3340,7 @@ def practices(request):
         imagen__isnull=False
     ).exclude(
         imagen=''
-    )
+    ).select_related('categoria')
     
     memory_vocabulary = []
     
@@ -3351,6 +3348,7 @@ def practices(request):
         memory_vocabulary.append({
             'word': palabra.significado.upper(),
             'image': palabra.imagen.url,
+            'category_code': palabra.categoria.codigo,
         })
         
     memory_difficulties = list(
@@ -3389,6 +3387,7 @@ def practices(request):
     context = {
         'niveles': niveles,
         'vocabulary': vocabulary,
+        'categories': categories,
         'memory_vocabulary': memory_vocabulary,
         'memory_difficulties': memory_difficulties,
         'word_search_vocabulary': word_search_vocabulary,
@@ -3445,52 +3444,49 @@ def generate_boss_battle_options(correct_answer, correct_display, excluded_answe
 @role_required('student')
 @require_POST
 def boss_battle_start(request):
+    raw_categories = (request.POST.get('categories') or '').strip()
 
-    # GET WORDS WITH STORED BOSS BATTLE CLUES
+    def _collect_boss_candidates(queryset):
+        items = []
+        used = set()
+        for record in queryset:
+            answer = normalize_boss_word(record.palabra.significado)
+            clue_easy = record.pista_facil.strip()
+            clue_medium = record.pista_intermedia.strip()
+            clue_hard = record.pista_dificil.strip()
 
-    all_words = Pista_Boss_Battle.objects.select_related(
-        'palabra'
-    ).all()
+            if not 3 <= len(answer) <= 10:
+                continue
+            if not clue_easy or not clue_medium or not clue_hard:
+                continue
+            if answer in used:
+                continue
 
+            used.add(answer)
+            items.append({
+                'codigo': record.palabra.codigo,
+                'answer': answer,
+                'display_answer': record.palabra.significado.strip(),
+                'clue_easy': clue_easy,
+                'clue_medium': clue_medium,
+                'clue_hard': clue_hard,
+            })
+        return items
+
+    base_qs = Pista_Boss_Battle.objects.select_related('palabra', 'palabra__categoria')
     candidates = []
-    used_words = set()
 
-    # FILTER VALID WORDS
-
-    for record in all_words:
-
-        answer = normalize_boss_word(
-            record.palabra.significado
-        )
-
-        clue_easy = record.pista_facil.strip()
-        clue_medium = record.pista_intermedia.strip()
-        clue_hard = record.pista_dificil.strip()
-
-        if not 3 <= len(answer) <= 10:
-            continue
-
-        if not clue_easy or not clue_medium or not clue_hard:
-            continue
-
-        if answer in used_words:
-            continue
-
-        used_words.add(answer)
-
-        candidates.append({
-            'codigo': record.palabra.codigo,
-            'answer': answer,
-            'display_answer': record.palabra.significado.strip(),
-            'clue_easy': clue_easy,
-            'clue_medium': clue_medium,
-            'clue_hard': clue_hard,
-        })
-
-    # VERIFY AVAILABLE WORDS
+    if raw_categories and raw_categories != 'all':
+        category_codes = [c.strip() for c in raw_categories.split(',') if c.strip()]
+        if category_codes:
+            candidates = _collect_boss_candidates(
+                base_qs.filter(palabra__categoria__codigo__in=category_codes)
+            )
 
     if len(candidates) < 10:
+        candidates = _collect_boss_candidates(base_qs.all())
 
+    if len(candidates) < 10:
         return JsonResponse({
             'success': False,
             'message': 'Not enough words with Boss Battle clues available.'
@@ -4345,6 +4341,33 @@ def gen_panel(request):
         'administrator/gen_panel.html',
         context
     )
+    
+def _sync_teacher_admin_access(usuario, grant_admin):
+    if grant_admin:
+        if not Administrador.objects.filter(usuario=usuario).exists():
+            admin_clave = usuario.codigo
+            if Administrador.objects.filter(clave=admin_clave).exists():
+                num = 1
+                while Administrador.objects.filter(clave=f'ADM{num:03d}').exists():
+                    num += 1
+                admin_clave = f'ADM{num:03d}'
+
+            Administrador.objects.create(
+                clave=admin_clave,
+                nombre_pila=usuario.nombre_pila,
+                apellidoPaterno=usuario.apellidoPaterno,
+                apellidoMaterno=usuario.apellidoMaterno,
+                usuario=usuario,
+            )
+        if not usuario.is_staff:
+            usuario.is_staff = True
+            usuario.save(update_fields=['is_staff'])
+    else:
+        if usuario.is_staff:
+            usuario.is_staff = False
+            usuario.save(update_fields=['is_staff'])
+
+
 @never_cache
 @role_required('administrator')
 def admin_teachers(request):
@@ -4358,7 +4381,12 @@ def admin_teachers(request):
             second_last_name = request.POST.get('second_last_name', '').strip()
             email = request.POST.get('email', '').strip()
             phone = request.POST.get('phone', '').strip()
-            password = request.POST.get('password', '')
+            password = request.POST.get('password', '').strip()
+            grant_admin = request.POST.get('grant_admin') == 'on'
+
+            if not teacher_code or not first_name or not last_name or not email or not phone or not password:
+                messages.error(request, 'Please complete all required fields, including the password.')
+                return redirect('admin_teachers')
 
             if Usuario.objects.filter(codigo=teacher_code).exists():
                 messages.error(request, 'A user with this teacher code already exists.')
@@ -4393,6 +4421,9 @@ def admin_teachers(request):
                         usuario=usuario,
                     )
 
+                    if grant_admin:
+                        _sync_teacher_admin_access(usuario, True)
+
                 messages.success(request, 'Teacher created successfully.')
 
             except Exception as e:
@@ -4405,6 +4436,12 @@ def admin_teachers(request):
             email = request.POST.get('email', '').strip()
             phone = request.POST.get('phone', '').strip()
             password = request.POST.get('password', '').strip()
+            status = request.POST.get('status', '').strip()
+            grant_admin = request.POST.get('grant_admin') == 'on'
+
+            if not email or not phone:
+                messages.error(request, 'Email and phone number are required.')
+                return redirect('admin_teachers')
 
             try:
                 usuario = Usuario.objects.get(codigo=teacher_code)
@@ -4416,15 +4453,23 @@ def admin_teachers(request):
                 messages.error(request, 'Another user already has this email.')
                 return redirect('admin_teachers')
 
+            if usuario.codigo == request.user.codigo and (status == 'INACTIVE' or not grant_admin):
+                messages.error(request, 'You cannot deactivate or remove your own administrator access here.')
+                return redirect('admin_teachers')
+
             try:
                 with transaction.atomic():
                     usuario.correo = email
                     usuario.numero_telefono = phone
 
+                    if status in ('ACTIVE', 'INACTIVE'):
+                        usuario.is_active = (status == 'ACTIVE')
+
                     if password:
                         usuario.set_password(password)
 
                     usuario.save()
+                    _sync_teacher_admin_access(usuario, grant_admin)
 
                 messages.success(request, 'Teacher updated successfully.')
 
@@ -4435,6 +4480,10 @@ def admin_teachers(request):
 
         elif action == 'delete_teacher':
             teacher_code = request.POST.get('teacher_id', '').strip()
+
+            if teacher_code == request.user.codigo:
+                messages.error(request, 'You cannot deactivate your own account.')
+                return redirect('admin_teachers')
 
             try:
                 usuario = Usuario.objects.get(codigo=teacher_code)
@@ -4478,6 +4527,7 @@ def admin_teachers(request):
     elif status_filter == 'INACTIVE':
         teachers = teachers.filter(usuario__is_active=False)
 
+    admin_user_ids = set(Administrador.objects.values_list('usuario_id', flat=True))
     teachers_data = []
 
     for teacher in teachers:
@@ -4507,6 +4557,10 @@ def admin_teachers(request):
             'groups_display': ', '.join(assigned_groups) if assigned_groups else 'No groups',
             'students_count': len(students),
             'status': 'ACTIVE' if teacher.usuario.is_active else 'INACTIVE',
+            'has_admin_access': (
+                teacher.usuario.is_staff
+                and teacher.usuario.codigo in admin_user_ids
+            ),
         })
 
     available_groups = (
@@ -4525,6 +4579,7 @@ def admin_teachers(request):
     }
 
     return render(request, 'administrator/teachers.html', context)
+
 
 @never_cache
 @role_required('administrator')
@@ -4547,6 +4602,11 @@ def admin_users(request):
             password = request.POST.get('password', '').strip()
             role = request.POST.get('role', 'STUDENT')
             status = request.POST.get('status', 'ACTIVE')
+            grant_admin = request.POST.get('grant_admin') == 'on'
+
+            if not user_code or not first_name or not last_name or not email or not phone or not password:
+                messages.error(request, 'Please complete all required fields, including the password.')
+                return redirect('admin_users')
 
             if Usuario.objects.filter(codigo=user_code).exists():
                 messages.error(request, 'A user with this code already exists.')
@@ -4554,6 +4614,10 @@ def admin_users(request):
 
             if Usuario.objects.filter(correo=email).exists():
                 messages.error(request, 'A user with this email already exists.')
+                return redirect('admin_users')
+
+            if role == 'STUDENT' and (not request.POST.get('level') or not request.POST.get('career')):
+                messages.error(request, 'Please select English level and career for the student.')
                 return redirect('admin_users')
 
             try:
@@ -4615,6 +4679,9 @@ def admin_users(request):
                             usuario=usuario,
                         )
 
+                        if grant_admin:
+                            _sync_teacher_admin_access(usuario, True)
+
                         messages.success(request, 'Teacher registered successfully.')
 
                     elif role == 'ADMIN':
@@ -4674,8 +4741,12 @@ def admin_users(request):
             email = request.POST.get('email', '').strip()
             phone = request.POST.get('phone', '').strip()
             password = request.POST.get('password', '').strip()
-            role = request.POST.get('role', 'STUDENT')
             status = request.POST.get('status', 'ACTIVE')
+            grant_admin = request.POST.get('grant_admin') == 'on'
+
+            if not email or not phone:
+                messages.error(request, 'Email and phone number are required.')
+                return redirect('admin_users')
 
             try:
                 usuario = Usuario.objects.get(codigo=user_code)
@@ -4687,6 +4758,14 @@ def admin_users(request):
                 messages.error(request, 'Another user already has this email.')
                 return redirect('admin_users')
 
+            if usuario.codigo == request.user.codigo and status != 'ACTIVE':
+                messages.error(request, 'You cannot deactivate your own account.')
+                return redirect('admin_users')
+
+            if usuario.codigo == request.user.codigo and usuario.tipo_usuario.clave == 'TUSR02' and not grant_admin:
+                messages.error(request, 'You cannot remove your own administrator access while logged in here.')
+                return redirect('admin_users')
+
             try:
                 with transaction.atomic():
                     usuario.correo = email
@@ -4696,18 +4775,9 @@ def admin_users(request):
                     if password:
                         usuario.set_password(password)
 
-                    role_map = {
-                        'STUDENT': 'TUSR01',
-                        'TEACHER': 'TUSR02',
-                        'ADMIN': 'TUSR03',
-                    }
-
-                    if role in role_map:
-                        usuario.tipo_usuario = TipoUsuario.objects.get(clave=role_map[role])
-
                     usuario.save()
 
-                    if role == 'STUDENT':
+                    if usuario.tipo_usuario.clave == 'TUSR01':
                         level_code = request.POST.get('level', '').strip()
                         career_code = request.POST.get('career', '').strip()
 
@@ -4720,6 +4790,9 @@ def admin_users(request):
                             alumno.save()
                         except Alumno.DoesNotExist:
                             pass
+
+                    elif usuario.tipo_usuario.clave == 'TUSR02':
+                        _sync_teacher_admin_access(usuario, grant_admin)
 
                     number_bitacora = 1
                     while Bitacora_Administrador.objects.filter(
@@ -4747,6 +4820,10 @@ def admin_users(request):
 
         elif action == 'delete_user':
             user_code = request.POST.get('user_id', '').strip()
+
+            if user_code == request.user.codigo:
+                messages.error(request, 'You cannot deactivate your own account.')
+                return redirect('admin_users')
 
             try:
                 usuario = Usuario.objects.get(codigo=user_code)
@@ -4804,7 +4881,10 @@ def admin_users(request):
     elif role_filter == 'TEACHER':
         users = users.filter(tipo_usuario__clave='TUSR02')
     elif role_filter == 'ADMIN':
-        users = users.filter(tipo_usuario__clave='TUSR03')
+        users = users.filter(
+            Q(tipo_usuario__clave='TUSR03')
+            | Q(tipo_usuario__clave='TUSR02', is_staff=True)
+        )
 
     if status_filter == 'ACTIVE':
         users = users.filter(is_active=True)
@@ -4817,6 +4897,7 @@ def admin_users(request):
             Q(profesor__grupos__nombre=group_filter)
         ).distinct()
 
+    admin_user_ids = set(Administrador.objects.values_list('usuario_id', flat=True))
     users_data = []
 
     for user in users:
@@ -4883,6 +4964,11 @@ def admin_users(request):
             'email': user.correo,
             'phone': user.numero_telefono,
             'role': role,
+            'has_admin_access': (
+                role == 'TEACHER'
+                and user.is_staff
+                and user.codigo in admin_user_ids
+            ),
             'group': group_display,
             'level': level,
             'career': career_code,
@@ -4914,6 +5000,81 @@ def admin_users(request):
     }
 
     return render(request, 'administrator/users.html', context)
+
+
+@never_cache
+@role_required('administrator')
+def edit_admin_profile(request):
+    admin = get_object_or_404(
+        Administrador.objects.select_related('usuario'),
+        usuario=request.user
+    )
+
+    if request.method == 'POST':
+        first_name = request.POST.get('first_name', '').strip()
+        last_name = request.POST.get('last_name', '').strip()
+        email = request.POST.get('email', '').strip()
+        password = request.POST.get('password', '').strip()
+
+        if not first_name or not last_name or not email:
+            messages.error(request, 'First name, last name, and email are required.')
+            return redirect('edit_admin_profile')
+
+        if Usuario.objects.filter(correo=email).exclude(codigo=admin.usuario.codigo).exists():
+            messages.error(request, 'Another user already has this email.')
+            return redirect('edit_admin_profile')
+
+        admin.nombre_pila = first_name
+        admin.usuario.nombre_pila = first_name
+
+        parts = last_name.split(' ', 1)
+        admin.apellidoPaterno = parts[0]
+        admin.usuario.apellidoPaterno = parts[0]
+
+        if len(parts) > 1:
+            admin.apellidoMaterno = parts[1]
+            admin.usuario.apellidoMaterno = parts[1]
+        else:
+            admin.apellidoMaterno = ''
+            admin.usuario.apellidoMaterno = ''
+
+        admin.usuario.correo = email
+
+        password_changed = False
+        if password:
+            admin.usuario.set_password(password)
+            password_changed = True
+
+        if 'foto' in request.FILES:
+            admin.foto = request.FILES['foto']
+
+        admin.save()
+        admin.usuario.save()
+
+        # Si también tiene perfil de profesor, mantener su nombre sincronizado
+        Profesor.objects.filter(usuario=admin.usuario).update(
+            nombre_pila=admin.nombre_pila,
+            apellidoPaterno=admin.apellidoPaterno,
+            apellidoMaterno=admin.apellidoMaterno,
+        )
+
+        if password_changed:
+            update_session_auth_hash(request, admin.usuario)
+
+        messages.success(
+            request,
+            'Your profile has been updated successfully.'
+        )
+
+        return redirect('admin_profile')
+
+    return render(
+        request,
+        'administrator/edit_admin_profile.html',
+        {
+            'admin': admin
+        }
+    )
 
 @never_cache
 @role_required('administrator')
@@ -5866,26 +6027,14 @@ def leave_group(request, group_id):
 @never_cache
 @role_required('student')
 def mini_games_view(request):
-    alumno = request.user.alumno
-    
-    grupos = Grupo_Alumno.objects.filter(
-        alumno=alumno
-    ).values_list(
-        'grupo',
-        flat=True
+    palabras = (
+        Palabra.objects
+        .select_related('categoria', 'nivel')
+        .distinct()
+        .order_by('codigo')
     )
-    listas = Lista_Grupo.objects.filter(
-        grupo__in=grupos
-    ).values_list(
-        'lista',
-        flat=True
-    )
-    palabras = Palabra.objects.filter(
-        lista_palabras__lista__in=listas
-    ).distinct().order_by('codigo')
-    
+
     vocabulary = []
-    
     for palabra in palabras:
         vocabulary.append({
             'word': palabra.significado.upper(),
@@ -5893,24 +6042,33 @@ def mini_games_view(request):
             'example': palabra.ejemplo,
             'image': palabra.imagen.url if palabra.imagen else '',
             'audio': palabra.audio.url if palabra.audio else '',
+            'category_code': palabra.categoria.codigo,
             'category': palabra.categoria.nombre,
             'level': palabra.nivel.codigo,
         })
-        
+
+    categories = (
+        Categoria.objects
+        .annotate(word_count=Count('palabras', distinct=True))
+        .filter(word_count__gt=0)
+        .order_by('nombre')
+    )
+
     memory_words = Palabra.objects.filter(
         imagen__isnull=False
     ).exclude(
         imagen=''
     )
-    
-    memory_vocabulary = []
-    
-    for palabra in memory_words:
-        memory_vocabulary.append({
+
+    memory_vocabulary = [
+        {
             'word': palabra.significado.upper(),
             'image': palabra.imagen.url,
-        })
-        
+            'category_code': palabra.categoria.codigo,
+        }
+        for palabra in memory_words
+    ]
+
     memory_difficulties = list(
         Dificultad_Juego.objects.filter(
             juego='J04'
@@ -5922,19 +6080,14 @@ def mini_games_view(request):
             'dificultad__descripcion'
         )
     )
-        
-    context = {
+
+    return render(request, 'student/mini_games.html', {
         'vocabulary': vocabulary,
+        'categories': categories,
         'memory_vocabulary': memory_vocabulary,
         'memory_difficulties': memory_difficulties,
-    }
-    
-    return render(
-        request, 
-        'student/mini_games.html',
-        context
-    )
-    
+    })
+
 @never_cache
 @role_required('student')
 def student_competitions_view(request, competition_code):
@@ -5961,68 +6114,6 @@ def student_competitions_view(request, competition_code):
         'participacion': participacion,
     })
 
-@never_cache
-@role_required('administrator')
-def edit_admin_profile(request):
-    admin = get_object_or_404(
-        Administrador.objects.select_related('usuario'),
-        usuario=request.user
-    )
-    
-    if request.method == 'POST':
-        first_name = request.POST.get('first_name', '').strip()
-        last_name = request.POST.get('last_name', '').strip()
-        email = request.POST.get('email', '').strip()
-        password = request.POST.get('password', '').strip()
-        
-        if first_name:
-            admin.nombre_pila = first_name
-            admin.usuario.nombre_pila = first_name
-            
-        if last_name:
-            parts = last_name.split(' ', 1)
-            admin.apellidoPaterno = parts[0]
-            admin.usuario.apellidoPaterno = parts[0]
-            
-            if len(parts) > 1:
-                admin.apellidoMaterno = parts[1]
-                admin.usuario.apellidoMaterno = parts[1]
-            else:
-                admin.apellidoMaterno = ''
-                admin.usuario.apellidoMaterno = ''
-                
-        if email:
-            admin.usuario.correo = email
-            
-        password_changed = False
-        if password:  
-            admin.usuario.set_password(password)
-            password_changed = True
-            
-        if 'foto' in request.FILES:
-            admin.foto = request.FILES['foto']
-            
-        admin.save()
-        admin.usuario.save()
-        
-        if password_changed:
-            update_session_auth_hash(request, admin.usuario)
-        
-        messages.success(
-            request,
-            'Your profile has been updated successfully.'
-        )
-        
-        return redirect('admin_profile')
-    
-    return render(
-        request, 
-        'administrator/edit_admin_profile.html',
-        {
-            'admin': admin
-        }
-    )
-    
 @never_cache
 @role_required('student')
 def student_practice_english(request):

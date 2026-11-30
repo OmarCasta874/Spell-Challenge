@@ -43,6 +43,13 @@
         <i data-lucide="user"></i> PROFILE
       </a>
     </li>
+    {% if request.user.tipo_usuario.clave == 'TUSR02' and request.user.is_staff %}
+    <li>
+      <a href="{% url 'admin_gen_panel' %}" class="navbar__link">
+        <i data-lucide="shield"></i> ADMIN PANEL
+      </a>
+    </li>
+    {% endif %}
   </ul>
 
   <button type="button" data-bs-toggle="modal" data-bs-target="#logoutModal" class="navbar__logout" aria-label="Log out">

@@ -12,7 +12,7 @@
   <div class="mg-content">
     <button type="button" class="mg-back" id="mgBackBtn">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-      <span>Mini Games</span>
+      <span>Back to Mini Games</span>
     </button>
 
     <h2 class="mg-title" id="mgTitle">MEMORY GAME</h2>
@@ -52,28 +52,32 @@
   var MG_IMAGES = [];
 
   function loadMemoryImages() {
-    var vocabularyElement =
-      document.getElementById('memoryGameVocabulary');
+    if (typeof window.miniGames_getFilteredVocabulary === 'function') {
+      MG_IMAGES = window.miniGames_getFilteredVocabulary()
+        .filter(function (item) {
+          return item.image;
+        })
+        .map(function (item) {
+          return {
+            id: item.word,
+            alt: item.word,
+            src: item.image
+          };
+        });
+      return;
+    }
 
+    var vocabularyElement = document.getElementById('memoryGameVocabulary');
     if (!vocabularyElement) {
       MG_IMAGES = [];
       return;
     }
 
-    var vocabularyData = JSON.parse(
-      vocabularyElement.textContent
-    );
-
+    var vocabularyData = JSON.parse(vocabularyElement.textContent);
     MG_IMAGES = vocabularyData
-      .filter(function (item) {
-        return item.image;
-      })
+      .filter(function (item) { return item.image; })
       .map(function (item) {
-        return {
-          id: item.word,
-          alt: item.word,
-          src: item.image
-        };
+        return { id: item.word, alt: item.word, src: item.image };
       });
   }
 
@@ -597,10 +601,6 @@
   document.getElementById('mgExitBtn').addEventListener('click', closeMemoryGame);
   document.getElementById('mgPlayAgainBtn').addEventListener('click', function () {
     startGame(state.difficulty);
-  });
-
-  overlay.addEventListener('click', function (e) {
-    if (e.target === overlay) closeMemoryGame();
   });
 
   document.addEventListener('keydown', function (e) {

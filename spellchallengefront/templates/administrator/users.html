@@ -5,6 +5,27 @@
 {{ block.super }}
 <link rel="stylesheet" href="{% static 'css/admin_base.css' %}">
 <link rel="stylesheet" href="{% static 'css/admin_users.css' %}">
+<style>
+    .password-field-wrap { position: relative; }
+    .password-field-wrap .form-input { padding-right: 2.6rem; }
+    .password-field-wrap .password-toggle-btn {
+        position: absolute;
+        right: 0.7rem;
+        top: 50%;
+        transform: translateY(-50%);
+        background: transparent !important;
+        border: none !important;
+        padding: 0 !important;
+        cursor: pointer;
+        color: #7a1f2b;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    html[data-theme="dark"] .password-field-wrap .password-toggle-btn {
+        color: #f1f1f4 !important;
+    }
+</style>
 {% endblock %}
 
 {% block title %}User Management - Spell-Challenge Admin{% endblock %}
@@ -91,6 +112,9 @@
                     <span class="role-badge role-{{ u.role|lower }}">
                         {{ u.role }}
                     </span>
+                    {% if u.has_admin_access %}
+                        <span class="role-badge role-admin">+ ADMIN</span>
+                    {% endif %}
                 </td>
                 <td>
                     <span class="group-tag">{{ u.group }}</span>
@@ -122,7 +146,8 @@
                             '{{ u.status|escapejs }}',
                             '{{ u.level|escapejs }}',
                             '{{ u.career|escapejs }}',
-                            '{{ u.group|escapejs }}'
+                            '{{ u.group|escapejs }}',
+                            '{{ u.has_admin_access|yesno:"true,false" }}'
                         )"
                         type="button"
                     >
@@ -141,12 +166,14 @@
                             '{{ u.status|escapejs }}',
                             '{{ u.level|escapejs }}',
                             '{{ u.career|escapejs }}',
-                            '{{ u.group|escapejs }}'
+                            '{{ u.group|escapejs }}',
+                            '{{ u.has_admin_access|yesno:"true,false" }}'
                         )"
                         type="button"
                     >
                         EDIT
                     </button>
+                    {% if u.status == 'ACTIVE' and u.id != request.user.codigo %}
                     <button 
                         class="btn-pill-solid" 
                         onclick="openDeleteUserModal('{{ u.id|escapejs }}', '{{ u.full_name|escapejs }}')"
@@ -154,6 +181,7 @@
                     >
                         DELETE
                     </button>
+                    {% endif %}
                 </td>
             </tr>
             {% empty %}
@@ -218,7 +246,7 @@
                 <!-- EMAIL -->
                 <div class="form-field">
                     <label>Email Address</label>
-                    <input type="email" id="userEmail" name="email" class="form-input" required placeholder="student@spellchallenge.com">
+                    <input type="email" id="userEmail" name="email" class="form-input" required placeholder="student@ut-tijuana.edu.mx">
                     <span class="form-readonly" id="userEmailRO"></span>
                 </div>
 
@@ -231,8 +259,17 @@
 
                 <!-- PASSWORD (solo CREATE/EDIT) -->
                 <div class="form-field" id="passwordField">
-                    <label>Password</label>
-                    <input type="password" id="userPassword" name="password" class="form-input" placeholder="Enter a temporary password">
+                    <label for="userPassword">Password</label>
+                    <div class="password-field-wrap">
+                        <input type="password" id="userPassword" name="password" class="form-input" autocomplete="new-password" placeholder="Enter a password">
+                        <button type="button"
+                                class="toggle-password password-toggle-btn"
+                                id="toggleUserPasswordBtn"
+                                onclick="toggleUserPassword()"
+                                aria-label="Show password">
+                            <i data-lucide="eye"></i>
+                        </button>
+                    </div>
                     <small class="form-hint" id="passwordHint">Required for new users.</small>
                 </div>
 
@@ -288,7 +325,19 @@
                     </div>
                 </div>
 
-                <div id="teacherFields" style="display: none;"></div>
+                <!-- TEACHER FIELDS (GRANT ADMIN ACCESS) -->
+                <div id="teacherFields" style="display: none;">
+                    <div class="form-field">
+                        <div class="form-check" id="userGrantAdminCheckWrap">
+                            <input type="checkbox" id="userGrantAdmin" name="grant_admin" class="form-check-input">
+                            <label for="userGrantAdmin" class="form-check-label">Grant Administrator Access</label>
+                        </div>
+                        <span class="form-readonly" id="userGrantAdminRO"></span>
+                        <small class="form-hint" id="userGrantAdminHint">
+                            Allows this teacher to also access the Administrator Panel with their institutional account.
+                        </small>
+                    </div>
+                </div>
             </div>
 
             <div class="modal-footer">
@@ -303,7 +352,7 @@
     <div class="modal-content modal-small">
         <div class="modal-header">
             <h3>Deactivate User Account</h3>
-            <button class="modal-close" onclick="closeModal('deleteUserModal')">&times;</button>
+            <button class="modal-close" type="button" onclick="closeModal('deleteUserModal')">&times;</button>
         </div>
         <div class="modal-body">
             <p>Are you sure you want to deactivate <strong id="deleteUserName"></strong>?</p>
@@ -329,8 +378,37 @@
         document.getElementById(modalId).classList.add('active');
     }
 
+    function resetUserPasswordField() {
+        const pwdInput = document.getElementById('userPassword');
+        const toggleBtn = document.getElementById('toggleUserPasswordBtn');
+        if (pwdInput) {
+            pwdInput.value = '';
+            pwdInput.type = 'password';
+        }
+        if (toggleBtn) {
+            toggleBtn.innerHTML = '<i data-lucide="eye"></i>';
+            if (window.lucide) lucide.createIcons();
+        }
+    }
+
+    function toggleUserPassword() {
+        const pwdInput = document.getElementById('userPassword');
+        const toggleBtn = document.getElementById('toggleUserPasswordBtn');
+        if (!pwdInput) return;
+
+        const show = pwdInput.type === 'password';
+        pwdInput.type = show ? 'text' : 'password';
+        if (toggleBtn) {
+            toggleBtn.innerHTML = show ? '<i data-lucide="eye-off"></i>' : '<i data-lucide="eye"></i>';
+            if (window.lucide) lucide.createIcons();
+        }
+    }
+
     function closeModal(modalId) {
         document.getElementById(modalId).classList.remove('active');
+        if (modalId === 'userModal') {
+            resetUserPasswordField();
+        }
     }
 
     function setUserFormMode(mode) {
@@ -338,22 +416,22 @@
         const isEdit = mode === 'edit';
         const isView = mode === 'view';
 
-        // User Code
         document.getElementById('userCodeField').style.display = isCreate ? 'block' : 'none';
         document.getElementById('userCodeReadonlyField').style.display = isCreate ? 'none' : 'block';
         document.getElementById('userCodeRO').style.display = isCreate ? 'none' : 'block';
 
-        // Full Name
         document.getElementById('fullNameField').style.display = isCreate ? 'none' : 'block';
         document.getElementById('fullNameRO').style.display = isCreate ? 'none' : 'block';
 
-        // Name fields (solo en CREATE)
         document.getElementById('firstNameField').style.display = isCreate ? 'block' : 'none';
         document.getElementById('lastNameField').style.display = isCreate ? 'block' : 'none';
         document.getElementById('secondLastNameField').style.display = isCreate ? 'block' : 'none';
 
-        // Inputs editables (email, phone, role, status, level, career)
-        document.querySelectorAll('#userForm input:not([type="hidden"]), #userForm select').forEach(el => {
+        document.getElementById('userCode').required = isCreate;
+        document.getElementById('firstName').required = isCreate;
+        document.getElementById('lastName').required = isCreate;
+
+        document.querySelectorAll('#userForm input:not([type="hidden"]):not([type="checkbox"]), #userForm select').forEach(el => {
             const field = el.closest('.form-field');
             const isReadonlySpan = field ? field.querySelector('.form-readonly') : null;
             if (isReadonlySpan) {
@@ -362,15 +440,25 @@
             }
         });
 
-        // Password
+        // System Role es solo lectura en Edit y View
+        const roleSelect = document.getElementById('userRole');
+        const roleRO = document.getElementById('userRoleRO');
+        if (isEdit || isView) {
+            roleSelect.style.display = 'none';
+            roleRO.style.display = 'block';
+        } else {
+            roleSelect.style.display = '';
+            roleRO.style.display = 'none';
+        }
+
         document.getElementById('passwordField').style.display = isView ? 'none' : 'block';
 
-        // Botones
         document.getElementById('saveBtn').style.display = isView ? 'none' : 'inline-block';
         document.getElementById('cancelBtn').textContent = isView ? 'Close' : 'Cancel';
+        toggleRoleFields();
     }
 
-    function fillUserForm(id, firstName, lastName, secondLastName, email, phone, role, status, level, career, group) {
+    function fillUserForm(id, firstName, lastName, secondLastName, email, phone, role, status, level, career, group, hasAdminAccess) {
         document.getElementById('userId').value = id;
 
         document.getElementById('userCode').value = id;
@@ -385,6 +473,9 @@
         document.getElementById('userCareer').value = career;
         document.getElementById('userGroupDisplay').value = group;
 
+        const isAdmin = hasAdminAccess === true || hasAdminAccess === 'true';
+        document.getElementById('userGrantAdmin').checked = isAdmin;
+
         document.getElementById('userCodeRO').innerText = id;
         const fullName = `${firstName} ${lastName} ${secondLastName}`.trim();
         document.getElementById('fullNameRO').innerText = fullName;
@@ -395,6 +486,7 @@
         document.getElementById('userLevelRO').innerText = level !== 'N/A' ? level : '—';
         document.getElementById('userCareerRO').innerText = career || '—';
         document.getElementById('userGroupRO').innerText = group;
+        document.getElementById('userGrantAdminRO').innerText = isAdmin ? 'Yes (Teacher + Administrator)' : 'No (Teacher only)';
 
         toggleRoleFields();
     }
@@ -402,28 +494,34 @@
     function openCreateUserModal() {
         document.getElementById('userModalTitle').innerText = 'Register New User';
         document.getElementById('userForm').reset();
+        resetUserPasswordField();
         document.getElementById('userId').value = '';
         document.getElementById('formAction').value = 'add_user';
+        document.getElementById('userGrantAdmin').checked = false;
         document.getElementById('userPassword').required = true;
+        document.getElementById('userPassword').placeholder = 'Enter a password';
         document.getElementById('passwordHint').innerText = 'Required for new users.';
         setUserFormMode('create');
         openModal('userModal');
     }
 
-    function openEditUserModal(id, firstName, lastName, secondLastName, email, phone, role, status, level, career, group) {
+    function openEditUserModal(id, firstName, lastName, secondLastName, email, phone, role, status, level, career, group, hasAdminAccess) {
         document.getElementById('userModalTitle').innerText = 'Edit User Profile';
         document.getElementById('formAction').value = 'edit_user';
+        resetUserPasswordField();
         document.getElementById('userPassword').required = false;
+        document.getElementById('userPassword').placeholder = 'Leave blank to keep current';
         document.getElementById('passwordHint').innerText = 'Leave blank to keep the current password.';
-        fillUserForm(id, firstName, lastName, secondLastName, email, phone, role, status, level, career, group);
+        fillUserForm(id, firstName, lastName, secondLastName, email, phone, role, status, level, career, group, hasAdminAccess);
         setUserFormMode('edit');
         openModal('userModal');
     }
 
-    function openViewUserModal(id, firstName, lastName, secondLastName, email, phone, role, status, level, career, group) {
+    function openViewUserModal(id, firstName, lastName, secondLastName, email, phone, role, status, level, career, group, hasAdminAccess) {
         document.getElementById('userModalTitle').innerText = 'View User Profile';
         document.getElementById('formAction').value = 'view_user';
-        fillUserForm(id, firstName, lastName, secondLastName, email, phone, role, status, level, career, group);
+        resetUserPasswordField();
+        fillUserForm(id, firstName, lastName, secondLastName, email, phone, role, status, level, career, group, hasAdminAccess);
         setUserFormMode('view');
         openModal('userModal');
     }
@@ -438,22 +536,34 @@
         const role = document.getElementById('userRole').value;
         const studentFields = document.getElementById('studentFields');
         const teacherFields = document.getElementById('teacherFields');
+        const isView = document.getElementById('formAction').value === 'view_user';
+        const levelSelect = document.getElementById('userLevel');
+        const careerSelect = document.getElementById('userCareer');
 
         if (role === 'STUDENT') {
             studentFields.style.display = 'block';
             teacherFields.style.display = 'none';
+            levelSelect.required = !isView;
+            careerSelect.required = !isView;
         } else if (role === 'TEACHER') {
             studentFields.style.display = 'none';
             teacherFields.style.display = 'block';
+            levelSelect.required = false;
+            careerSelect.required = false;
+            document.getElementById('userGrantAdminCheckWrap').style.display = isView ? 'none' : 'flex';
+            document.getElementById('userGrantAdminRO').style.display = isView ? 'block' : 'none';
+            document.getElementById('userGrantAdminHint').style.display = isView ? 'none' : 'block';
         } else {
             studentFields.style.display = 'none';
             teacherFields.style.display = 'none';
+            levelSelect.required = false;
+            careerSelect.required = false;
         }
     }
 
     window.onclick = function(event) {
-        if (event.target.classList.contains('modal-overlay')) {
-            event.target.classList.remove('active');
+        if (event.target.id === 'deleteUserModal') {
+            closeModal('deleteUserModal');
         }
     }
 </script>

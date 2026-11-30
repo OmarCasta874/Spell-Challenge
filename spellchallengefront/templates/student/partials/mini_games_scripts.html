@@ -24,6 +24,50 @@
         ).value;
     }
 
+    function miniGames_getSelectedCategoryCodes() {
+        const checkboxes = document.querySelectorAll('input[name="mg_category"]');
+        if (!checkboxes.length) return null; // null = sin selector en pantalla, usar todo
+
+        return Array.from(checkboxes)
+            .filter(cb => cb.checked)
+            .map(cb => cb.value);
+    }
+
+    function miniGames_getFilteredVocabulary() {
+        const selectedCodes = miniGames_getSelectedCategoryCodes();
+        if (selectedCodes === null) {
+            return vocabulary;
+        }
+        if (selectedCodes.length === 0) {
+            return [];
+        }
+        const selectedSet = new Set(selectedCodes);
+        return vocabulary.filter(item => selectedSet.has(item.category_code));
+    }
+
+    window.miniGames_getSelectedCategoryCodes = miniGames_getSelectedCategoryCodes;
+    window.miniGames_getFilteredVocabulary = miniGames_getFilteredVocabulary;
+
+    function miniGames_updateFilterSummary() {
+        const summary = document.getElementById('mgFilterSummary');
+        if (!summary) return;
+
+        const allCheckboxes = document.querySelectorAll('input[name="mg_category"]');
+        const selected = miniGames_getSelectedCategoryCodes() || [];
+        const list = miniGames_getFilteredVocabulary();
+        const withImages = list.filter(item => item.image).length;
+
+        if (allCheckboxes.length === 0) {
+            summary.textContent = `${list.length} words available (${withImages} with image)`;
+        } else if (selected.length === allCheckboxes.length) {
+            summary.textContent = `All ${allCheckboxes.length} categories selected · ${list.length} words (${withImages} with image)`;
+        } else if (selected.length === 0) {
+            summary.textContent = `No categories selected · Please select at least one`;
+        } else {
+            summary.textContent = `${selected.length} of ${allCheckboxes.length} categories selected · ${list.length} words (${withImages} with image)`;
+        }
+    }
+
     async function miniGames_registerResult(game, errors, completed = true) {
 
         const response = await fetch(window.location.pathname, {
@@ -91,7 +135,6 @@
     }
 
     function closeModal(id) {
-        // CORRECCIÓN: Si el modal cerrado es parte de Missing Letters, detenemos el timer inmediatamente
         if (id === 'missingModal' || id === 'missingResultModal') {
             if (typeof missing_timerInterval !== 'undefined') {
                 clearInterval(missing_timerInterval);
@@ -113,20 +156,13 @@
     }
 
     window.onclick = function(e) {
-        if (e.target.classList.contains('modal-overlay')) {
-            // CORRECCIÓN: Al hacer clic fuera de cualquier modal de Missing Letters, cancelamos el timer
-            if (e.target.id === 'missingModal' || e.target.id === 'missingResultModal') {
-                if (typeof missing_timerInterval !== 'undefined') {
-                    clearInterval(missing_timerInterval);
-                }
-            }
+        if (e.target.id === 'gameModal') {
             e.target.classList.remove('active');
         }
     }
 
-    const hangman_vocabularyList = vocabulary;
-
     let hangman_currentWordIndex = 0;
+    let hangman_currentItem = null;
     let hangman_selectedWord = '';
     let hangman_guessedLetters = [];
     let hangman_attemptsLeft = 5;
@@ -157,15 +193,25 @@
     }
 
     function hangman_initGame() {
-        hangman_currentWordIndex = Math.floor(
-            Math.random() * hangman_vocabularyList.length
-        );
+        const list = miniGames_getFilteredVocabulary();
 
-        const item = hangman_vocabularyList[hangman_currentWordIndex];
+        if (!Array.isArray(list) || list.length === 0) {
+            alert('No vocabulary words are available in this category for Hangman.');
+            closeModal('hangmanModal');
+            return false;
+        }
 
+        let nextIndex = Math.floor(Math.random() * list.length);
+        if (list.length > 1 && nextIndex === hangman_currentWordIndex) {
+            nextIndex = (nextIndex + 1) % list.length;
+        }
+        hangman_currentWordIndex = nextIndex;
+
+        const item = list[hangman_currentWordIndex];
+        hangman_currentItem = item;
         hangman_selectedWord = item.word.toUpperCase();
 
-        document.getElementById('hangmanHint').innerText = item.meaning;
+        document.getElementById('hangmanHint').innerText = item.meaning || 'Guess the word.';
 
         const beeImage = document.getElementById('hangmanBeeImage');
         if (beeImage) {
@@ -185,7 +231,7 @@
 
         const audioButton = document.getElementById('hangmanAudioButton');
 
-        if (item.audio) {
+        if (item.audio || ('speechSynthesis' in window)) {
             audioButton.disabled = false;
             audioButton.innerText = '🔊 Listen Word';
         } else {
@@ -201,6 +247,7 @@
         hangman_renderHearts();
         hangman_renderWordDisplay();
         hangman_renderKeyboard();
+        return true;
     }
 
     function hangman_renderHearts() {
@@ -223,6 +270,9 @@
             
             if (letter === ' ' || letter === '-' || letter === '—') {
                 letterBox.className = 'letter-slot-transparent';
+            } else if (!/[A-Z]/.test(letter)) {
+                letterBox.className = 'letter-slot';
+                letterBox.innerText = letter;
             } else {
                 letterBox.className = 'letter-slot';
                 letterBox.innerText = hangman_guessedLetters.includes(letter) ? letter : '';
@@ -288,7 +338,6 @@
         }
     }
 
-
     function hangman_checkWin() {
         const lettersOnly = hangman_selectedWord.replace(/[^A-Z]/g, '').split('');
         const isWon = lettersOnly.every(l => hangman_guessedLetters.includes(l));
@@ -319,7 +368,8 @@
         try {
             const result = await miniGames_registerResult(
                 'hangman',
-                hangman_errors
+                hangman_errors,
+                isWin
             );
 
             document.getElementById('hangmanResMessage').innerText +=
@@ -341,27 +391,36 @@
     }
 
     function hangman_exitGame() {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
         closeModal('hangmanResultModal');
         closeModal('hangmanModal');
     }
 
     function hangman_playAudioHint() {
-        const audioUrl = hangman_vocabularyList[hangman_currentWordIndex].audio;
+        if (!hangman_currentItem) return;
 
-        if (!audioUrl) {
+        if (hangman_currentItem.audio) {
+            const audio = new Audio(hangman_currentItem.audio);
+            audio.play().catch(() => {});
             return;
         }
 
-        const audio = new Audio(audioUrl);
-        audio.play();
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(hangman_currentItem.word);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.9;
+            window.speechSynthesis.speak(utterance);
+        }
     }
 
     function openHangmanModal() {
-        hangman_initGame();
-        openModal('hangmanModal');
+        if (hangman_initGame()) {
+            openModal('hangmanModal');
+        }
     }
-
-    const missing_vocabularyList = vocabulary;
 
     let missing_currentItem = null;
     let missing_selectedWord = '';
@@ -396,7 +455,13 @@
     }
 
     function missing_initGame() {
-        // CORRECCIÓN: Limpiar cualquier temporizador activo previamente
+        const list = miniGames_getFilteredVocabulary();
+        if (!Array.isArray(list) || list.length === 0) {
+            alert('No vocabulary words are available in this category for Missing Letters.');
+            closeModal('missingModal');
+            return false;
+        }
+
         clearInterval(missing_timerInterval);
 
         missing_completedWords = 0;
@@ -408,6 +473,7 @@
         missing_updateTimerDisplay();
         missing_loadNewWord();
         missing_startTimer();
+        return true;
     }
 
     function missing_startTimer() {
@@ -435,8 +501,11 @@
     }
 
     function missing_loadNewWord() {
-        missing_currentItem = missing_vocabularyList[
-            Math.floor(Math.random() * missing_vocabularyList.length)
+        const list = miniGames_getFilteredVocabulary();
+        if (!list.length) return;
+
+        missing_currentItem = list[
+            Math.floor(Math.random() * list.length)
         ];
 
         missing_selectedWord = missing_currentItem.word.toUpperCase();
@@ -454,14 +523,17 @@
 
         missing_missingIndices = [];
 
-        missing_selectedWord.split('').forEach((_, i) => {
-            if (Math.random() < 0.4) {
+        missing_selectedWord.split('').forEach((ch, i) => {
+            if (/[A-Z]/.test(ch) && Math.random() < 0.4) {
                 missing_missingIndices.push(i);
             }
         });
 
         if (missing_missingIndices.length === 0) {
-            missing_missingIndices.push(0);
+            const firstLetterIdx = missing_selectedWord.split('').findIndex(ch => /[A-Z]/.test(ch));
+            if (firstLetterIdx !== -1) {
+                missing_missingIndices.push(firstLetterIdx);
+            }
         }
 
         missing_filledMap = {};
@@ -474,7 +546,10 @@
         container.innerHTML = '';
         missing_selectedWord.split('').forEach((letter, index) => {
             const span = document.createElement('span');
-            if (missing_missingIndices.includes(index)) {
+            if (!/[A-Z]/.test(letter)) {
+                span.className = 'fixed-letter';
+                span.innerHTML = letter === ' ' ? '&nbsp;' : letter;
+            } else if (missing_missingIndices.includes(index)) {
                 span.className = 'blank-letter';
                 span.dataset.index = index;
                 span.innerText = '_';
@@ -600,7 +675,8 @@
         try {
             const result = await miniGames_registerResult(
                 'missing_letters',
-                missing_errors
+                missing_errors,
+                missing_completedWords > 0
             );
 
             document.getElementById('missingFinalScore').innerText +=
@@ -622,26 +698,36 @@
     }
 
     function missing_exitGame() {
-        // CORRECCIÓN: Asegurar limpiar el intervalo al presionar Exit Game
         clearInterval(missing_timerInterval);
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
         closeModal('missingResultModal');
         closeModal('missingModal');
     }
 
     function missing_playAudioHint() {
-        const audioUrl = missing_currentItem.audio;
+        if (!missing_currentItem) return;
 
-        if (!audioUrl) {
+        if (missing_currentItem.audio) {
+            const audio = new Audio(missing_currentItem.audio);
+            audio.play().catch(() => {});
             return;
         }
 
-        const audio = new Audio(audioUrl);
-        audio.play();
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(missing_currentItem.word);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.9;
+            window.speechSynthesis.speak(utterance);
+        }
     }
 
     function openMissingModal() {
-        missing_initGame();
-        openModal('missingModal');
+        if (missing_initGame()) {
+            openModal('missingModal');
+        }
     }
 
     function mini_games_checkAutoOpen() {
@@ -655,5 +741,51 @@
         }
     }
 
-    document.addEventListener('DOMContentLoaded', mini_games_checkAutoOpen);
+    document.addEventListener('DOMContentLoaded', function () {
+        const toggleBtn = document.getElementById('mgFilterToggleBtn');
+        const panel = document.getElementById('mgCategoryPanel');
+        const searchInput = document.getElementById('mgCategorySearch');
+        const selectAllBtn = document.getElementById('mgSelectAllBtn');
+        const deselectAllBtn = document.getElementById('mgDeselectAllBtn');
+        const checkboxes = document.querySelectorAll('input[name="mg_category"]');
+
+        if (toggleBtn && panel) {
+            toggleBtn.addEventListener('click', function () {
+                const isHidden = panel.hidden;
+                panel.hidden = !isHidden;
+                toggleBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+            });
+        }
+
+        checkboxes.forEach(cb => {
+            cb.addEventListener('change', miniGames_updateFilterSummary);
+        });
+
+        if (selectAllBtn) {
+            selectAllBtn.addEventListener('click', function () {
+                checkboxes.forEach(cb => { cb.checked = true; });
+                miniGames_updateFilterSummary();
+            });
+        }
+
+        if (deselectAllBtn) {
+            deselectAllBtn.addEventListener('click', function () {
+                checkboxes.forEach(cb => { cb.checked = false; });
+                miniGames_updateFilterSummary();
+            });
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('input', function () {
+                const term = this.value.trim().toLowerCase();
+                document.querySelectorAll('#mgCategoryGrid .mg-cat-chip').forEach(chip => {
+                    const name = chip.dataset.catName || '';
+                    chip.style.display = name.includes(term) ? '' : 'none';
+                });
+            });
+        }
+
+        miniGames_updateFilterSummary();
+        mini_games_checkAutoOpen();
+    });
 </script>

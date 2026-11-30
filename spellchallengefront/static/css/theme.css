@@ -1137,10 +1137,18 @@ html[data-theme="dark"] body [data-memory-modal="1"] button:not(:has(img)):not([
 }
 
 /* Si el botón "← Mini Games" es un <button>, mantenlo sin borde */
-html[data-theme="dark"] body [data-memory-modal="1"] button:first-of-type {
-  background: transparent !important;
-  border: none !important;
+html[data-theme="dark"] body [data-memory-modal="1"] button.mg-back {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.55) !important;
+  border-radius: 999px !important;
+  color: #ffffff !important;
 }
+
+html[data-theme="dark"] body [data-memory-modal="1"] button.mg-back:hover {
+  background: rgba(255, 255, 255, 0.24) !important;
+  border-color: #ffffff !important;
+}
+
 /* =========================================================
    FONDO SÓLIDO SOLO EN LA TARJETA DEL MODAL (MODO OSCURO)
    ========================================================= */
@@ -2422,4 +2430,43 @@ html[data-theme="dark"] [data-word-list-outer-wrapper="1"] {
 html[data-theme="dark"] .bar {
   border: none !important;
   border-radius: 4px 4px 0 0 !important;
+}
+
+/* =========================================================
+   SELECTOR DE CATEGORÍAS Y BOTÓN BACK EN MINI GAMES (OSCURO)
+   ========================================================= */
+html[data-theme="dark"] body .mg-filter-toggle-btn,
+html[data-theme="dark"] body .mg-bulk-btn {
+  background-color: var(--bg-subtle) !important;
+  color: var(--brand-primary) !important;
+  border: 1.5px solid var(--brand-border) !important;
+}
+
+html[data-theme="dark"] body .mg-filter-toggle-btn:hover,
+html[data-theme="dark"] body .mg-bulk-btn:hover {
+  background-color: var(--brand-primary) !important;
+  border-color: var(--brand-primary) !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] body .mg-category-panel {
+  border-top-color: var(--border-subtle) !important;
+}
+
+html[data-theme="dark"] body .mg-cat-chip {
+  background-color: var(--bg-subtle) !important;
+  border: 1.5px solid var(--border-subtle) !important;
+  color: var(--text-main) !important;
+}
+
+html[data-theme="dark"] body .mg-cat-chip:hover {
+  border-color: var(--brand-primary) !important;
+}
+
+html[data-theme="dark"] body .mg-cat-checkbox {
+  accent-color: #e05a6d !important;
+}
+
+html[data-theme="dark"] body .mg-cat-count {
+  color: var(--text-muted) !important;
 }

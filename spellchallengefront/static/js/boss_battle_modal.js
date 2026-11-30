@@ -275,6 +275,13 @@
     async function startBattle() {
 
         const startUrl = modal.dataset.startUrl;
+        const allCatCheckboxes = document.querySelectorAll('input[name="mg_category"]');
+        const selectedCodes = (typeof window.miniGames_getSelectedCategoryCodes === 'function')
+            ? window.miniGames_getSelectedCategoryCodes()
+            : null;
+        const categoriesParam = (selectedCodes === null || (allCatCheckboxes.length > 0 && selectedCodes.length === allCatCheckboxes.length))
+            ? 'all'
+            : selectedCodes.join(',');
 
         try {
 
@@ -283,9 +290,12 @@
                 method: 'POST',
 
                 headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
                     'X-CSRFToken': getCsrfToken(),
                     'X-Requested-With': 'XMLHttpRequest'
                 },
+
+                body: new URLSearchParams({ categories: categoriesParam }).toString(),
 
                 credentials: 'same-origin'
             });

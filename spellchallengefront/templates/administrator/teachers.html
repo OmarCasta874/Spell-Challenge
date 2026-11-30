@@ -5,6 +5,27 @@
 {{ block.super }}
 <link rel="stylesheet" href="{% static 'css/admin_base.css' %}">
 <link rel="stylesheet" href="{% static 'css/admin_teachers.css' %}">
+<style>
+    .password-field-wrap { position: relative; }
+    .password-field-wrap .form-input { padding-right: 2.6rem; }
+    .password-field-wrap .password-toggle-btn {
+        position: absolute;
+        right: 0.7rem;
+        top: 50%;
+        transform: translateY(-50%);
+        background: transparent !important;
+        border: none !important;
+        padding: 0 !important;
+        cursor: pointer;
+        color: #7a1f2b;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    html[data-theme="dark"] .password-field-wrap .password-toggle-btn {
+        color: #f1f1f4 !important;
+    }
+</style>
 {% endblock %}
 
 {% block title %}Teacher Management - Spell-Challenge Admin{% endblock %}
@@ -67,7 +88,12 @@
             <tr>
                 <td class="user-cell">
                     <div class="user-avatar">{{ t.full_name|slice:":2"|upper }}</div>
-                    <strong>{{ t.full_name }}</strong>
+                    <div>
+                        <strong>{{ t.full_name }}</strong>
+                        {% if t.has_admin_access %}
+                            <span class="badge bg-secondary ms-1">Admin</span>
+                        {% endif %}
+                    </div>
                 </td>
                 <td>{{ t.email }}</td>
                 <td>
@@ -94,7 +120,8 @@
                             '{{ t.email|escapejs }}',
                             '{{ t.phone|escapejs }}',
                             '{{ t.status|escapejs }}',
-                            '{{ t.groups_display|escapejs }}'
+                            '{{ t.groups_display|escapejs }}',
+                            '{{ t.has_admin_access|yesno:"true,false" }}'
                         )"
                         type="button"
                     >
@@ -110,12 +137,14 @@
                             '{{ t.email|escapejs }}',
                             '{{ t.phone|escapejs }}',
                             '{{ t.status|escapejs }}',
-                            '{{ t.groups_display|escapejs }}'
+                            '{{ t.groups_display|escapejs }}',
+                            '{{ t.has_admin_access|yesno:"true,false" }}'
                         )"
                         type="button"
                     >
                         EDIT
                     </button>
+                    {% if t.status == 'ACTIVE' and t.id != request.user.codigo %}
                     <button 
                         class="btn-pill-solid"
                         onclick="openDeleteModal('{{ t.id|escapejs }}', '{{ t.full_name|escapejs }}')"
@@ -123,6 +152,7 @@
                     >
                         DELETE
                     </button>
+                    {% endif %}
                 </td>
             </tr>
             {% empty %}
@@ -140,7 +170,7 @@
     <div class="modal-content">
         <div class="modal-header">
             <h3 id="modalTitle">Add New Teacher</h3>
-            <button class="modal-close" onclick="closeModal('teacherModal')">&times;</button>
+            <button class="modal-close" type="button" onclick="closeModal('teacherModal')">&times;</button>
         </div>
 
         <form method="POST" action="{% url 'admin_teachers' %}" id="teacherForm">
@@ -187,7 +217,7 @@
                 <!-- EMAIL -->
                 <div class="form-field">
                     <label>Email Address</label>
-                    <input type="email" id="email" name="email" class="form-input" required placeholder="teacher@spellchallenge.com">
+                    <input type="email" id="email" name="email" class="form-input" required placeholder="teacher@uttijuana.edu.mx">
                     <span class="form-readonly" id="emailRO"></span>
                 </div>
 
@@ -200,8 +230,17 @@
 
                 <!-- PASSWORD (solo CREATE/EDIT) -->
                 <div class="form-field" id="passwordField">
-                    <label>Password</label>
-                    <input type="password" id="password" name="password" class="form-input" placeholder="Enter a temporary password">
+                    <label for="password">Password</label>
+                    <div class="password-field-wrap">
+                        <input type="password" id="password" name="password" class="form-input" autocomplete="new-password" placeholder="Enter a password">
+                        <button type="button"
+                                class="toggle-password password-toggle-btn"
+                                id="toggleTeacherPasswordBtn"
+                                onclick="toggleTeacherPassword()"
+                                aria-label="Show password">
+                            <i data-lucide="eye"></i>
+                        </button>
+                    </div>
                     <small class="form-hint" id="passwordHint">Required for new teachers.</small>
                 </div>
 
@@ -212,10 +251,26 @@
                     <span class="form-readonly" id="groupsDisplayRO"></span>
                 </div>
 
-                <!-- STATUS (readonly) -->
+                <!-- STATUS (EDIT editable / VIEW readonly) -->
                 <div class="form-field" id="statusField">
-                    <label>Status</label>
+                    <label for="teacherStatus">Status</label>
+                    <select id="teacherStatus" name="status" class="form-select">
+                        <option value="ACTIVE">Active</option>
+                        <option value="INACTIVE">Inactive</option>
+                    </select>
                     <span class="form-readonly" id="statusRO"></span>
+                </div>
+
+                <!-- GRANT ADMIN ACCESS -->
+                <div class="form-field" id="adminAccessField">
+                    <div class="form-check" id="grantAdminCheckWrap">
+                        <input type="checkbox" id="grantAdmin" name="grant_admin" class="form-check-input">
+                        <label for="grantAdmin" class="form-check-label">Grant Administrator Access</label>
+                    </div>
+                    <span class="form-readonly" id="grantAdminRO"></span>
+                    <small class="form-hint" id="grantAdminHint">
+                        Allows this teacher to also access the Administrator Panel with their institutional account.
+                    </small>
                 </div>
 
             </div>
@@ -235,7 +290,7 @@
     <div class="modal-content modal-small">
         <div class="modal-header">
             <h3>Deactivate Teacher</h3>
-            <button class="modal-close" onclick="closeModal('deleteModal')">&times;</button>
+            <button class="modal-close" type="button" onclick="closeModal('deleteModal')">&times;</button>
         </div>
         <div class="modal-body">
             <p>Are you sure you want to deactivate <strong id="deleteTeacherName"></strong>?</p>
@@ -264,31 +319,59 @@
         document.getElementById(modalId).classList.add('active');
     }
 
+    function resetTeacherPasswordField() {
+        const pwdInput = document.getElementById('password');
+        const toggleBtn = document.getElementById('toggleTeacherPasswordBtn');
+        if (pwdInput) {
+            pwdInput.value = '';
+            pwdInput.type = 'password';
+        }
+        if (toggleBtn) {
+            toggleBtn.innerHTML = '<i data-lucide="eye"></i>';
+            if (window.lucide) lucide.createIcons();
+        }
+    }
+
+    function toggleTeacherPassword() {
+        const pwdInput = document.getElementById('password');
+        const toggleBtn = document.getElementById('toggleTeacherPasswordBtn');
+        if (!pwdInput) return;
+
+        const show = pwdInput.type === 'password';
+        pwdInput.type = show ? 'text' : 'password';
+        if (toggleBtn) {
+            toggleBtn.innerHTML = show ? '<i data-lucide="eye-off"></i>' : '<i data-lucide="eye"></i>';
+            if (window.lucide) lucide.createIcons();
+        }
+    }
+
     function closeModal(modalId) {
         document.getElementById(modalId).classList.remove('active');
+        if (modalId === 'teacherModal') {
+            resetTeacherPasswordField();
+        }
     }
 
     function setFormMode(mode) {
         const isCreate = mode === 'create';
-        const isEdit = mode === 'edit';
         const isView = mode === 'view';
 
-        // Teacher Code
         document.getElementById('teacherCodeField').style.display = isCreate ? 'block' : 'none';
         document.getElementById('teacherCodeReadonlyField').style.display = isCreate ? 'none' : 'block';
         document.getElementById('teacherCodeRO').style.display = isCreate ? 'none' : 'block';
 
-        // Full Name
         document.getElementById('fullNameField').style.display = isCreate ? 'none' : 'block';
         document.getElementById('fullNameRO').style.display = isCreate ? 'none' : 'block';
 
-        // Name fields (solo en CREATE)
         document.getElementById('firstNameField').style.display = isCreate ? 'block' : 'none';
         document.getElementById('lastNameField').style.display = isCreate ? 'block' : 'none';
         document.getElementById('secondLastNameField').style.display = isCreate ? 'block' : 'none';
 
-        // Inputs editables (email, phone)
-        document.querySelectorAll('#teacherForm input:not([type="hidden"]), #teacherForm select').forEach(el => {
+        document.getElementById('teacherCode').required = isCreate;
+        document.getElementById('firstName').required = isCreate;
+        document.getElementById('lastName').required = isCreate;
+
+        document.querySelectorAll('#teacherForm input:not([type="hidden"]):not([type="checkbox"]), #teacherForm select').forEach(el => {
             const field = el.closest('.form-field');
             const isReadonlySpan = field ? field.querySelector('.form-readonly') : null;
             if (isReadonlySpan) {
@@ -297,19 +380,19 @@
             }
         });
 
-        // Password
         document.getElementById('passwordField').style.display = isView ? 'none' : 'block';
-
-        // Status: visible en View y Edit
         document.getElementById('statusField').style.display = isCreate ? 'none' : 'block';
-        document.getElementById('statusRO').style.display = isCreate ? 'none': 'block';
+        document.getElementById('statusRO').style.display = isView ? 'block' : 'none';
 
-        // Botones
+        document.getElementById('grantAdminCheckWrap').style.display = isView ? 'none' : 'flex';
+        document.getElementById('grantAdminRO').style.display = isView ? 'block' : 'none';
+        document.getElementById('grantAdminHint').style.display = isView ? 'none' : 'block';
+
         document.getElementById('saveBtn').style.display = isView ? 'none' : 'inline-block';
         document.getElementById('cancelBtn').textContent = isView ? 'Close' : 'Cancel';
     }
-        
-    function fillForm(id, firstName, lastName, secondLastName, email, phone, status, groups) {
+
+    function fillForm(id, firstName, lastName, secondLastName, email, phone, status, groups, hasAdminAccess) {
         document.getElementById('teacherId').value = id;
         document.getElementById('teacherCode').value = id;
         document.getElementById('firstName').value = firstName;
@@ -318,6 +401,10 @@
         document.getElementById('email').value = email;
         document.getElementById('phone').value = phone;
         document.getElementById('groupsDisplay').value = groups;
+        document.getElementById('teacherStatus').value = status;
+
+        const isAdmin = hasAdminAccess === true || hasAdminAccess === 'true';
+        document.getElementById('grantAdmin').checked = isAdmin;
 
         document.getElementById('teacherCodeRO').innerText = id;
         const fullName = `${firstName} ${lastName} ${secondLastName}`.trim();
@@ -326,33 +413,40 @@
         document.getElementById('phoneRO').innerText = phone;
         document.getElementById('groupsDisplayRO').innerText = groups;
         document.getElementById('statusRO').innerText = status;
+        document.getElementById('grantAdminRO').innerText = isAdmin ? 'Yes (Teacher + Administrator)' : 'No (Teacher only)';
     }
 
     function openAddModal() {
         document.getElementById('modalTitle').innerText = 'Add New Teacher';
         document.getElementById('teacherForm').reset();
+        resetTeacherPasswordField();
         document.getElementById('teacherId').value = '';
         document.getElementById('formAction').value = 'add_teacher';
+        document.getElementById('grantAdmin').checked = false;
         document.getElementById('password').required = true;
+        document.getElementById('password').placeholder = 'Enter a password';
         document.getElementById('passwordHint').innerText = 'Required for new teachers.';
         setFormMode('create');
         openModal('teacherModal');
     }
 
-    function openEditModal(id, firstName, lastName, secondLastName, email, phone, status, groups) {
+    function openEditModal(id, firstName, lastName, secondLastName, email, phone, status, groups, hasAdminAccess) {
         document.getElementById('modalTitle').innerText = 'Edit Teacher';
         document.getElementById('formAction').value = 'edit_teacher';
+        resetTeacherPasswordField();
         document.getElementById('password').required = false;
+        document.getElementById('password').placeholder = 'Leave blank to keep current';
         document.getElementById('passwordHint').innerText = 'Leave blank to keep current password.';
-        fillForm(id, firstName, lastName, secondLastName, email, phone, status, groups);
+        fillForm(id, firstName, lastName, secondLastName, email, phone, status, groups, hasAdminAccess);
         setFormMode('edit');
         openModal('teacherModal');
     }
 
-    function openViewModal(id, firstName, lastName, secondLastName, email, phone, status, groups) {
+    function openViewModal(id, firstName, lastName, secondLastName, email, phone, status, groups, hasAdminAccess) {
         document.getElementById('modalTitle').innerText = 'View Teacher';
         document.getElementById('formAction').value = 'view_teacher';
-        fillForm(id, firstName, lastName, secondLastName, email, phone, status, groups);
+        resetTeacherPasswordField();
+        fillForm(id, firstName, lastName, secondLastName, email, phone, status, groups, hasAdminAccess);
         setFormMode('view');
         openModal('teacherModal');
     }
@@ -364,8 +458,8 @@
     }
 
     window.onclick = function(event) {
-        if (event.target.classList.contains('modal-overlay')) {
-            event.target.classList.remove('active');
+        if (event.target.id === 'deleteModal') {
+            closeModal('deleteModal');
         }
     }
 </script>
