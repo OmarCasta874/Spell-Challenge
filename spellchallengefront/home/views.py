@@ -2172,7 +2172,7 @@ def student_home(request):
             xp_anterior = estudiante.puntos_experiencia
         
     mini_games = Juego.objects.filter(
-        nombre__in=['Hangman', 'Missing Letters', 'Memory Game', 'Word Scramble', 'Boss Battle']
+        nombre__in=['Hangman', 'Missing Letters', 'Memory Game', 'Word Search', 'Boss Battle']
     ).order_by('clave')[:2]
     
     return render(

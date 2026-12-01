@@ -29,17 +29,17 @@
       </a>
     </li>
     <li>
-      <a href="{% url 'student_competitions' %}" class="navbar__link">
+      <a href="{% url 'student_competitions' %}" class="navbar__link {% if request.resolver_match.url_name == 'student_competitions' %}active{% endif %}">
         <i data-lucide="trophy"></i> COMPETITIONS
       </a>
     </li>
     <li>
-      <a href="{% url 'student_progress' %}" class="navbar__link">
+      <a href="{% url 'student_progress' %}" class="navbar__link {% if request.resolver_match.url_name == 'student_progress' %}active{% endif %}">
         <i data-lucide="trending-up"></i> PROGRESS
       </a>
     </li>
     <li>
-      <a href="{% url 'student_profile' %}" class="navbar__link">
+      <a href="{% url 'student_profile' %}" class="navbar__link {% if request.resolver_match.url_name == 'student_profile' %}active{% endif %}">
         <i data-lucide="user"></i> PROFILE
       </a>
     </li>

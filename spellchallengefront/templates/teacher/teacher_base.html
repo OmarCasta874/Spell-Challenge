@@ -1,5 +1,8 @@
 {% extends 'base/base.html' %}
 {% load static %}
+{% block favicon %}
+<link rel="icon" type="image/png" href="{% static 'img/crowing-left.png' %}">
+{% endblock %}
 {% block extra_css %}
   <link rel="stylesheet" href="{% static 'css/teacher_base.css' %}"> {# o student_base.css #}
   <link rel="stylesheet" href="{% static 'css/logout_modal.css' %}">
@@ -29,17 +32,17 @@
       </a>
     </li>
     <li>
-      <a href="{% url 'teacher_competitions' %}" class="navbar__link">
+      <a href="{% url 'teacher_competitions' %}" class="navbar__link {% if request.resolver_match.url_name == 'teacher_competitions' %}active{% endif %}">
         <i data-lucide="trophy"></i> COMPETITIONS
       </a>
     </li>
     <li>
-      <a href="{% url 'statistics' %}" class="navbar__link">
+      <a href="{% url 'statistics' %}" class="navbar__link {% if request.resolver_match.url_name == 'statistics' %}active{% endif %}">
         <i data-lucide="bar-chart-2"></i> STATISTICS
       </a>
     </li>
     <li>
-      <a href="{% url 'teacher_profile' %}" class="navbar__link">
+      <a href="{% url 'teacher_profile' %}" class="navbar__link {% if request.resolver_match.url_name == 'teacher_profile' %}active{% endif %}">
         <i data-lucide="user"></i> PROFILE
       </a>
     </li>
