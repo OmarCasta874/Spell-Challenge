@@ -33,7 +33,7 @@ from home.services.achievement_service import unlock_achievement
 from django.http import FileResponse, Http404, JsonResponse, HttpResponse
 from home.services.gemini_service import generate_word_content, generate_words_content_batch
 import openpyxl
-from openpyxl.styles import Font, PatternFill, Alignment
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from home.services.audio_service import generate_word_audio_mp3
 from io import BytesIO
 from PIL import Image
@@ -48,6 +48,7 @@ SQL_MARKERS = ('MySQL dump', 'MariaDB dump', 'CREATE TABLE', 'INSERT INTO', 'DRO
 
 import zipfile
 import shutil
+
 STUDENT_EMAIL_REGEX = re.compile(r'^[a-z0-9]+@ut-tijuana\.edu\.mx$', re.IGNORECASE)
 STAFF_EMAIL_REGEX = re.compile(r'^[a-z0-9]+\.[a-z0-9]+@uttijuana\.edu\.mx$', re.IGNORECASE)
 PHONE_REGEX = re.compile(r'^\d{1,15}$')
@@ -59,8 +60,37 @@ def add_folder_to_zip(zf, folder, arc_prefix):
     for root, _, files in os.walk(folder):
         for name in files:
             full = os.path.join(root, name)
-            rel = os.path.relpath(full, folder)
-            zf.write(full, os.path.join(arc_prefix, rel))
+            rel = os.path.relpath(full, folder).replace(os.sep, '/')
+            zf.write(full, f"{arc_prefix}/{rel}")
+
+
+def _resolve_mysql_binary(path_setting):
+    if not path_setting:
+        return None
+    if os.path.isfile(path_setting):
+        return path_setting
+    return shutil.which(path_setting)
+
+
+def _get_mysql_connection_args():
+    db = settings.DATABASES['default']
+    host = db.get('HOST') or 'localhost'
+    port = str(db.get('PORT') or '3306')
+    user = db.get('USER') or 'root'
+    password = db.get('PASSWORD') or ''
+    name = db.get('NAME')
+
+    args = [
+        f'--host={host}',
+        f'--port={port}',
+        f'--user={user}',
+        '--default-character-set=utf8mb4',
+    ]
+    env = os.environ.copy()
+    if password:
+        env['MYSQL_PWD'] = password
+
+    return name, args, env
             
 def format_size(n):
     if n >= 1024 * 1024:
@@ -1513,12 +1543,16 @@ def download_word_import_template(request, codigo):
     headers = ["word", "pronunciation", "definition", "example", "level"]
     ws.append(headers)
 
-    header_fill = PatternFill(start_color="7A1C1C", end_color="7A1C1C", fill_type="solid")
-    header_font = Font(color="FFFFFF", bold=True)
+    header_fill = PatternFill(start_color="FFF8EEEE", end_color="FFF8EEEE", fill_type="solid")
+    header_font = Font(color="FF7A1C1C", bold=True, size=11)
+    header_border = Border(bottom=Side(style="medium", color="FF7A1C1C"))
+    ws.row_dimensions[1].height = 24
+
     for col_idx in range(1, len(headers) + 1):
         cell = ws.cell(row=1, column=col_idx)
         cell.fill = header_fill
         cell.font = header_font
+        cell.border = header_border
         cell.alignment = Alignment(horizontal="center", vertical="center")
 
     # Example row (9 letters so it also works as example for Spelling Bee)
@@ -5606,28 +5640,26 @@ def admin_backups(request):
         else:
             dump_path = backup_path
 
-        mysqldump_path = settings.MYSQLDUMP_PATH
+        mysqldump_path = _resolve_mysql_binary(settings.MYSQLDUMP_PATH)
 
-        if not os.path.isfile(mysqldump_path):
+        if not mysqldump_path:
             messages.error(
                 request,
                 'mysqldump was not found. Set the MYSQLDUMP_PATH variable in your .env file.'
             )
             return redirect('admin_backups')
 
-        db_name = settings.DATABASES['default']['NAME']
+        db_name, conn_args, subprocess_env = _get_mysql_connection_args()
 
         command = [
             mysqldump_path,
-            '--host=localhost',
-            '--port=3306',
-            '--user=root',
-            '--default-character-set=utf8mb4',
+            *conn_args,
             '--single-transaction',
+            '--no-tablespaces',
             '--routines',
             '--triggers',
             f'--ignore-table={db_name}.copia_seguridad',
-            db_name
+            db_name,
         ]
 
         try:
@@ -5636,6 +5668,7 @@ def admin_backups(request):
                     command,
                     stdout=dump_file,
                     stderr=subprocess.PIPE,
+                    env=subprocess_env,
                     timeout=300
                 )
 
@@ -5807,9 +5840,9 @@ def admin_backup_restore(request, codigo):
         messages.error(request, 'The selected backup file could not be found.')
         return redirect('admin_backups')
 
-    mysql_path = settings.MYSQL_PATH
+    mysql_path = _resolve_mysql_binary(settings.MYSQL_PATH)
 
-    if not os.path.isfile(mysql_path):
+    if not mysql_path:
         messages.error(
             request,
             'mysql was not found. Set the MYSQL_PATH variable in your .env file.'
@@ -5847,13 +5880,12 @@ def admin_backup_restore(request, codigo):
             )
             return redirect('admin_backups')
 
+        db_name, conn_args, subprocess_env = _get_mysql_connection_args()
+
         command = [
             mysql_path,
-            '--host=localhost',
-            '--port=3306',
-            '--user=root',
-            '--default-character-set=utf8mb4',
-            settings.DATABASES['default']['NAME']
+            *conn_args,
+            db_name,
         ]
 
         with open(sql_path, 'rb') as sql_file:
@@ -5862,6 +5894,7 @@ def admin_backup_restore(request, codigo):
                 stdin=sql_file,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
+                env=subprocess_env,
                 timeout=600
             )
 
@@ -5880,9 +5913,10 @@ def admin_backup_restore(request, codigo):
             media_root = os.path.abspath(str(settings.MEDIA_ROOT))
             with zipfile.ZipFile(backup_path) as zf:
                 for member in zf.namelist():
-                    if not member.startswith('media/') or member.endswith('/'):
+                    norm_member = member.replace('\\', '/')
+                    if not norm_member.startswith('media/') or norm_member.endswith('/'):
                         continue
-                    target = os.path.abspath(os.path.join(media_root, member[len('media/'):]))
+                    target = os.path.abspath(os.path.join(media_root, norm_member[len('media/'):]))
                     if not target.startswith(media_root + os.sep):
                         continue  # ignores unsafe paths
                     os.makedirs(os.path.dirname(target), exist_ok=True)

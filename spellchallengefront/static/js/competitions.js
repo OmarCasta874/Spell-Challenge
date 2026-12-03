@@ -1,4 +1,4 @@
-// Spell-Challenge - Teacher / Create Competiton
+// Spell-Challenge - Teacher / Create Competition
 document.addEventListener('DOMContentLoaded', function () {
   var searchInput = document.getElementById('competitionSearch');
   var cards = document.querySelectorAll('.competition-card');
@@ -8,10 +8,10 @@ document.addEventListener('DOMContentLoaded', function () {
       var term = searchInput.value.trim().toLowerCase();
       cards.forEach(function (card) {
         var text = card.textContent.toLowerCase();
-        var container = card.closest('.col-md-4');
+        var container = card.closest('.col-md-4') || card;
 
         if (container) {
-          container.style.display = text.includes(term) ? '': 'none';
+          container.style.display = text.includes(term) ? '' : 'none';
         }
       });
     });

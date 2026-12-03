@@ -50,90 +50,96 @@
 </div>
 
 <h4 class="mb-3">Your Competitions</h4>
-<div class="row g-3" id="competitionsRow">
+<div class="competitions-grid" id="competitionsRow">
   {% for competition in competitions %}
-    <div class="col-md-4">
-      <div class="competition-card">
-        <div class="d-flex justify-content-between align-items-start">
-          <h5>{{ competition.nombre }}</h5>
-          
-          {% if competition.estado == 'Active' %}
-              <span class="badge-status badge-active">Active</span>
-          {% elif competition.estado == 'Finished' %}
-              <span class="badge-status badge-finished">Finished</span>
-          {% else %}
-              <span class="badge-status badge-upcoming">Upcoming</span>
-          {% endif %}
-        </div>
-        {% if competition.tipo == 'GENERAL' %}
-          <div class="comp-meta">
-            General Spelling Bee (6–12 letters)
-          </div>
+    <article class="competition-card {% if competition.estado == 'Active' %}competition-card-active{% endif %}">
+      <header class="competition-card-header">
+        <h3 class="competition-card-title">{{ competition.nombre }}</h3>
+        {% if competition.estado == 'Finished' %}
+          <span class="status-badge status-badge-finished">Finished</span>
+        {% elif competition.estado == 'Active' %}
+          <span class="status-badge status-badge-active">Active</span>
         {% else %}
-          {% with competition.lista_competencias.first as relation %}
-            {% if relation %}
-              <div class="comp-meta">
-                {{ relation.lista.nombre }}
-              </div>
-            {% endif %}
-          {% endwith %}
+          <span class="status-badge status-badge-upcoming">Upcoming</span>
         {% endif %}
-        <div class="comp-datetime">
-          <span>
+      </header>
+
+      <div class="competition-card-body">
+        <div class="competition-card-row">
+          <span class="competition-card-value">
+            {% if competition.tipo == 'GENERAL' %}
+              General Spelling Bee (6–12 letters)
+            {% else %}
+              {% with competition.lista_competencias.first as relation %}
+                {% if relation %}
+                  {{ relation.lista.nombre }}
+                {% else %}
+                  Word List Competition
+                {% endif %}
+              {% endwith %}
+            {% endif %}
+          </span>
+        </div>
+
+        <div class="competition-card-row competition-card-row-date">
+          <span class="competition-card-date">
             {{ competition.fecha|date:"M d, Y" }}
           </span>
-          <span>{{ competition.hora|time:"g:i A" }}</span>
-        </div>
-        <div class="competition-card-actions">
-          <button type="button" class="btn-comp-outline"
-                  data-bs-toggle="modal"
-                  data-bs-target="#detailsModal{{ forloop.counter }}">
-            View Details
-          </button>
-
-          {% if competition.estado == 'Active' %}
-            <a href="{% url 'teacher_competition_management' competition.codigo %}"
-            class="btn-comp-outline">
-              Manage Competition
-            </a>
-
-            <form method="POST"
-                  action="{% url 'teacher_finish_competition' competition.codigo %}">
-              {% csrf_token %}
-              <button type="submit" class="btn-comp-solid">
-                Finish Competition
-              </button>
-            </form>
-
-          {% elif competition.estado == 'Finished' %}
-            <a href="{% url 'teacher_competition_results' competition.codigo %}"
-              class="btn-comp-solid">
-              View Results
-            </a>
-
-          {% else %}
-            <a href="{% url 'teacher_competition_management' competition.codigo %}"
-              class="btn-comp-outline">
-              Manage Participants
-            </a>
-            
-            <button type="button" class="btn-comp-outline"
-                    data-bs-toggle="modal"
-                    data-bs-target="#editModal{{ forloop.counter }}">
-              Edit
-            </button>
-
-            <form method="POST"
-                  action="{% url 'teacher_start_competition' competition.codigo %}">
-              {% csrf_token %}
-              <button type="submit" class="btn-comp-solid">
-                Enter Competition
-              </button>
-            </form>
-          {% endif %}
+          <span class="competition-card-date competition-card-date-right">
+            {{ competition.hora|time:"g:i A" }}
+          </span>
         </div>
       </div>
-    </div>
+
+      <footer class="competition-card-footer">
+        <button type="button" class="btn-comp-outline"
+                data-bs-toggle="modal"
+                data-bs-target="#detailsModal{{ forloop.counter }}">
+          View Details
+        </button>
+
+        {% if competition.estado == 'Active' %}
+          <a href="{% url 'teacher_competition_management' competition.codigo %}"
+             class="btn-comp-outline">
+            Manage Competition
+          </a>
+
+          <form method="POST"
+                action="{% url 'teacher_finish_competition' competition.codigo %}">
+            {% csrf_token %}
+            <button type="submit" class="btn-comp-solid">
+              Finish Competition
+            </button>
+          </form>
+
+        {% elif competition.estado == 'Finished' %}
+          <a href="{% url 'teacher_competition_results' competition.codigo %}"
+             class="btn-comp-solid">
+            View Results
+          </a>
+
+        {% else %}
+          <a href="{% url 'teacher_competition_management' competition.codigo %}"
+             class="btn-comp-outline">
+            Manage Participants
+          </a>
+
+          <button type="button" class="btn-comp-outline"
+                  data-bs-toggle="modal"
+                  data-bs-target="#editModal{{ forloop.counter }}">
+            Edit
+          </button>
+
+          <form method="POST"
+                action="{% url 'teacher_start_competition' competition.codigo %}">
+            {% csrf_token %}
+            <button type="submit" class="btn-comp-solid">
+              Enter Competition
+            </button>
+          </form>
+        {% endif %}
+      </footer>
+    </article>
 
     <div class="modal fade" id="detailsModal{{ forloop.counter }}" tabindex="-1" aria-labelledby="detailsModalLabel{{ forloop.counter }}" aria-hidden="true">
       <div class="modal-dialog panel-center modal-dialog-centered">
@@ -180,11 +186,11 @@
               <div>
                 <div class="competition-modal-label">State:</div>
                 {% if competition.estado == 'Active' %}
-                  <span class="badge-status badge-active">Active</span>
+                  <span class="status-badge status-badge-active">Active</span>
                 {% elif competition.estado == 'Finished' %}
-                  <span class="badge-status badge-finished">Finished</span>
+                  <span class="status-badge status-badge-finished">Finished</span>
                 {% else %}
-                  <span class="badge-status badge-upcoming">Upcoming</span>
+                  <span class="status-badge status-badge-upcoming">Upcoming</span>
                 {% endif %}
               </div>
             </div>
@@ -233,10 +239,8 @@
       </div>
     </div>
   {% empty %}
-    <div class="col-12">
-      <div class="text-center text-muted py-4">
-        No competitions have been created yet.
-      </div>
+    <div class="competition-empty-state">
+      No competitions have been created yet.
     </div>
   {% endfor %}
 </div>

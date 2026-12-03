@@ -78,14 +78,14 @@
                         class="btn-pill-outline"
                         title="Restore Database"
                         onclick="openRestoreModal(
-                            '{{ b.codigo }}',
-                            '{{ b.nombre }}',
-                            '{{ b.fecha }} {{ b.hora }}'
+                            '{{ b.codigo|escapejs }}',
+                            '{{ b.display_name|escapejs }}',
+                            '{{ b.fecha|date:"M d, Y"|escapejs }} {{ b.hora|time:"h:i A"|escapejs }}'
                         )"
                     >
                         RESTORE
                     </button>
-                    <button type="button" class="btn-pill-solid" title="Delete Snapshot" onclick="openDeleteModal('{{ b.codigo }}', '{{ b.nombre }}')">
+                    <button type="button" class="btn-pill-solid" title="Delete Snapshot" onclick="openDeleteModal('{{ b.codigo|escapejs }}', '{{ b.display_name|escapejs }}')">
                         DELETE
                     </button>
                 </td>
@@ -313,10 +313,16 @@
         openModal('deleteBackupModal');
     }
 
-    window.onclick = function(e) {
-        if (e.target.classList.contains('modal-overlay')) {
-            e.target.classList.remove('active');
-        }
-    }
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('#createBackupModal form, #submitBackupModal form, #restoreForm, #deleteBackupForm').forEach(form => {
+            form.addEventListener('submit', function () {
+                const submitBtn = this.querySelector('button[type="submit"]');
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'Processing...';
+                }
+            });
+        });
+    });
 </script>
 {% endblock %}
